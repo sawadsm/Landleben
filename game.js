@@ -220,6 +220,7 @@ verkaufLoader.load(
   }
 );
 
+let spielTraktor = null;
 // Echtes 3D-Traktormodell laden
 const loader = new GLTFLoader();
 
@@ -245,8 +246,11 @@ loader.load(
       3 - center.z
     );
 
-    scene.add(traktor);
-    console.log("Traktor erfolgreich geladen!");
+ scene.add(traktor);
+
+spielTraktor = traktor;
+
+console.log("Traktor erfolgreich geladen!");
   },
 
   undefined,
@@ -512,6 +516,51 @@ requestAnimationFrame(grow);
 
   updateHUD();
 });
+// Traktor durch Anklicken auswaehlen
+let traktorAktiv = false;
+
+const traktorRaycaster = new THREE.Raycaster();
+const traktorPointer = new THREE.Vector2();
+
+renderer.domElement.addEventListener("pointerup", (event) => {
+
+  if (traktorAktiv || !spielTraktor || moved) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  traktorPointer.x =
+    ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+  traktorPointer.y =
+    -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  traktorRaycaster.setFromCamera(traktorPointer, camera);
+
+  const treffer = traktorRaycaster.intersectObject(
+    spielTraktor,
+    true
+  );
+
+  if (treffer.length === 0) return;
+
+  traktorAktiv = true;
+
+  document.getElementById("tractorControls").style.display = "flex";
+
+  message.textContent = "Traktorsteuerung aktiviert!";
+});
+
+// Traktorsteuerung verlassen
+document.getElementById("exitTractor").addEventListener(
+  "click",
+  () => {
+    traktorAktiv = false;
+
+    document.getElementById("tractorControls").style.display = "none";
+
+    message.textContent = "Traktor abgestellt.";
+  }
+);
 
 // Verkaufen
 window.sell = function() {
@@ -708,5 +757,322 @@ updateCamera();
 
 // Spiel starten
 renderer.setAnimationLoop(() => {
+
+  const delta = Math.min(tractorClock.getDelta(), 0.05);
+
+  // Traktor bewegen und Kollisionen pruefen
+  updateTractor(delta);
+  pruefeFeldnaehe();
+
+
+  // Spielwelt darstellen
   renderer.render(scene, camera);
+
 });
+
+// ========================================
+// VIRTUELLER JOYSTICK
+// ========================================
+
+const joystick = document.getElementById("joystick");
+const joystickKnob = document.getElementById("joystickKnob");
+
+const joystickInput = {
+  x: 0,
+  y: 0
+};
+
+let joystickPointerId = null;
+
+function updateJoystick(event) {
+  const rect = joystick.getBoundingClientRect();
+
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+
+  const maxDistance = 35;
+
+  let dx = event.clientX - centerX;
+  let dy = event.clientY - centerY;
+
+  const distance = Math.hypot(dx, dy);
+
+  if (distance > maxDistance) {
+    dx = dx / distance * maxDistance;
+    dy = dy / distance * maxDistance;
+  }
+
+  joystickInput.x = dx / maxDistance;
+  joystickInput.y = -dy / maxDistance;
+
+  joystickKnob.style.transform =
+    `translate(${dx}px, ${dy}px)`;
+}
+
+joystick.addEventListener("pointerdown", event => {
+  event.preventDefault();
+
+  if (joystickPointerId !== null) return;
+
+  joystickPointerId = event.pointerId;
+  joystick.setPointerCapture(event.pointerId);
+
+  updateJoystick(event);
+});
+
+joystick.addEventListener("pointermove", event => {
+  if (event.pointerId !== joystickPointerId) return;
+
+  updateJoystick(event);
+});
+
+function resetJoystick(event) {
+  if (event.pointerId !== joystickPointerId) return;
+
+  joystickPointerId = null;
+
+  joystickInput.x = 0;
+  joystickInput.y = 0;
+
+  joystickKnob.style.transform = "translate(0px, 0px)";
+}
+
+joystick.addEventListener("pointerup", resetJoystick);
+joystick.addEventListener("pointercancel", resetJoystick);
+
+// ========================================
+// TRAKTORBEWEGUNG MIT KOLLISIONEN
+// ========================================
+
+const tractorClock = new THREE.Clock();
+
+let tractorHeading = 0;
+
+const tractorSpeed = 3;
+const tractorTurnSpeed = 1.8;
+
+// Hindernisse auf dem Bauernhof
+const obstacles = [
+  { x: -5, z: -6, radius: 4.2 }, // Bauernhaus
+  { x: 5, z: -6, radius: 3.0 },  // Hühnerstall
+  { x: 5, z: 5, radius: 1.8 },   // Verkaufsstand
+
+  // Apfelbaeume
+  { x: -12, z: -9, radius: 1.2 },
+  { x: -11, z: -4, radius: 1.2 },
+  { x: 9, z: 9, radius: 1.2 },
+
+  // Eichen
+  { x: -15, z: 10, radius: 1.8 },
+  { x: 14, z: -12, radius: 1.8 },
+  { x: 16, z: -5, radius: 1.8 },
+  { x: 13, z: 13, radius: 1.8 }
+];
+
+function canDriveTo(x, z) {
+
+  // Grundstücksgrenzen
+  if (x < -18 || x > 18 || z < -18 || z > 18) {
+    return false;
+  }
+
+  // Kollisionen mit Gebäuden und Bäumen
+  for (const obstacle of obstacles) {
+
+    const distance = Math.hypot(
+      x - obstacle.x,
+      z - obstacle.z
+    );
+
+    if (distance < obstacle.radius) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// Fahrbewegung
+// Traktorsteuerung mit direkter Fahrtrichtung
+function updateTractor(delta) {
+
+  if (!traktorAktiv || !spielTraktor) return;
+
+  const inputX = joystickInput.x;
+  const inputY = joystickInput.y;
+
+  const strength = Math.min(
+    Math.hypot(inputX, inputY),
+    1
+  );
+
+  // Joystick losgelassen
+  if (strength < 0.1) return;
+
+  // Fahrtrichtung relativ zur Kamera
+  const right = new THREE.Vector3();
+  camera.getWorldDirection(right);
+
+  right.y = 0;
+  right.normalize();
+
+  const cameraRight = new THREE.Vector3(
+    -right.z,
+    0,
+    right.x
+  );
+
+  // Gewuenschte Richtung
+  const direction = new THREE.Vector3();
+
+  direction.addScaledVector(cameraRight, inputX);
+  direction.addScaledVector(right, inputY);
+  direction.normalize();
+
+  // Traktor automatisch ausrichten
+  const targetHeading = Math.atan2(
+    direction.x,
+    direction.z
+  );
+
+  let angleDifference = targetHeading - tractorHeading;
+
+  angleDifference = Math.atan2(
+    Math.sin(angleDifference),
+    Math.cos(angleDifference)
+  );
+
+  // Weiche Drehbewegung
+  const turnAmount = Math.min(
+    Math.abs(angleDifference),
+    tractorTurnSpeed * delta * 2
+  );
+
+  tractorHeading +=
+    Math.sign(angleDifference) * turnAmount;
+
+  spielTraktor.rotation.y = tractorHeading;
+
+  // Erst fahren, wenn der Traktor richtig ausgerichtet ist
+  if (Math.abs(angleDifference) > 0.35) return;
+
+  const distance = tractorSpeed * strength * delta;
+
+  const nextX =
+    spielTraktor.position.x +
+    Math.sin(tractorHeading) * distance;
+
+  const nextZ =
+    spielTraktor.position.z +
+    Math.cos(tractorHeading) * distance;
+
+  // Bestehende Kollisionspruefung
+  if (canDriveTo(nextX, nextZ)) {
+    spielTraktor.position.x = nextX;
+    spielTraktor.position.z = nextZ;
+  }
+}
+
+// ========================================
+// FELDERKENNUNG FUER DEN TRAKTOR
+// ========================================
+
+let erkanntesFeld = null;
+
+// ========================================
+// FELDERKENNUNG UND ERNTEFRAGE
+// ========================================
+
+let feldAbgelehnt = null;
+let ernteVorbereitung = false;
+
+function pruefeFeldnaehe() {
+
+  if (!traktorAktiv || !spielTraktor || ernteVorbereitung) {
+    return;
+  }
+
+  // Traktorposition ermitteln
+  const traktorPosition = new THREE.Box3()
+    .setFromObject(spielTraktor)
+    .getCenter(new THREE.Vector3());
+
+  let naechstesFeld = null;
+  let kleinsterAbstand = Infinity;
+
+  for (const field of fields) {
+
+    if (field.state !== 2) continue;
+
+    const abstand = Math.hypot(
+      traktorPosition.x - field.soil.position.x,
+      traktorPosition.z - field.soil.position.z
+    );
+
+    if (abstand < 3.5 && abstand < kleinsterAbstand) {
+      naechstesFeld = field;
+      kleinsterAbstand = abstand;
+    }
+  }
+
+  // Abgelehntes Feld erst nach Verlassen wieder freigeben
+  if (feldAbgelehnt && naechstesFeld !== feldAbgelehnt) {
+    feldAbgelehnt = null;
+  }
+
+  // Nur bei neu erkanntem Feld reagieren
+  if (naechstesFeld === erkanntesFeld) return;
+
+  erkanntesFeld = naechstesFeld;
+
+  if (!erkanntesFeld) return;
+
+  if (erkanntesFeld === feldAbgelehnt) return;
+
+  // Traktor anhalten
+  joystickInput.x = 0;
+  joystickInput.y = 0;
+
+  // Joystick optisch zuruecksetzen
+  document.getElementById("joystickKnob").style.transform =
+    "translate(0px, 0px)";
+
+  message.textContent = "🌾 Feld erreicht!";
+
+  document.getElementById("fieldDialog").style.display = "flex";
+}
+
+
+// ========================================
+// ERNTEFRAGE BEANTWORTEN
+// ========================================
+
+document.getElementById("confirmHarvest").addEventListener(
+  "click",
+  () => {
+
+    document.getElementById("fieldDialog").style.display = "none";
+
+    if (!erkanntesFeld) return;
+
+    ernteVorbereitung = true;
+
+    message.textContent =
+      "🌾 Erntemodus wird vorbereitet!";
+
+    // Hier folgt die grosse Feldansicht
+  }
+);
+
+
+document.getElementById("cancelHarvest").addEventListener(
+  "click",
+  () => {
+
+    document.getElementById("fieldDialog").style.display = "none";
+
+    feldAbgelehnt = erkanntesFeld;
+
+    message.textContent = "Du kannst weiterfahren.";
+  }
+);
