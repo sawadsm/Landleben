@@ -119,3 +119,129 @@ button{flex:1;border:2px solid #b4a981;border-radius:20px;background:#fff7dc;col
   user-select: none;
   -webkit-user-select: none;
 }
+/* Erntefortschritt */
+#harvestProgress {
+  position: fixed;
+  top: 85px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 220px;
+  max-width: 55vw;
+  padding: 10px 14px;
+  background: #fff7dc;
+  border: 2px solid #b4a981;
+  border-radius: 14px;
+  z-index: 35;
+  text-align: center;
+  pointer-events: none;
+}
+
+#harvestProgressText {
+  color: #254c34;
+  font-size: 15px;
+  font-weight: bold;
+  margin-bottom: 7px;
+}
+
+#harvestProgressBar {
+  height: 12px;
+  background: #d8d2b5;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+#harvestProgressFill {
+  width: 0%;
+  height: 100%;
+  background: #74a84a;
+  border-radius: 8px;
+  transition: width 0.2s;
+}
+#harvestSuccess {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.harvestReward {
+  color: #58734d;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.harvestRewardAmount {
+  font-size: 36px;
+  font-weight: bold;
+  color: #254c34;
+  margin-bottom: 22px;
+}
+
+#harvestContinue {
+  width: 100%;
+  background: #74a84a;
+  color: white;
+  border: none;
+}
+/* Fruchtauswahl */
+#cropDialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.cropOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.cropOptions button {
+  width: 100%;
+  padding: 14px;
+  font-size: 17px;
+  border-radius: 12px;
+  background: #e9efd8;
+  color: #254c34;
+}
+
+.cropOptions button:active {
+  background: #c7dfa7;
+}
+
+#cancelCrop {
+  width: 100%;
+  background: #fff7dc;
+  font-size: 14px;
+}
+/* Auswahl der Erntemethode */
+#harvestChoice {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+#harvestChoice .fieldDialogBox {
+  width: min(340px, 88vw);
+}
+
+#harvestChoice .cropOptions button {
+  min-height: 55px;
+  font-size: 16px;
+}
+
+#cancelHarvestChoice {
+  width: 100%;
+  padding: 12px;
+  font-size: 14px;
+  background: #fff7dc;
+}

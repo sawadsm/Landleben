@@ -349,85 +349,197 @@ ladeBaeume(
 // Felder und Pflanzen
 const fields = [];
 
-function createField(x, z) {
-  const soil = box(x, 0.05, z, 4, 0.12, 4, 0x70452b);
-  createFurrows(x, z);
+// ========================================
+// PFLANZENMODELLE
+// ========================================
 
-  const crops = [];
+const pflanzenMaterialien = {
+  halm: new THREE.MeshStandardMaterial({ color: 0x6c9e35 }),
+  weizen: new THREE.MeshStandardMaterial({ color: 0xe8bb45 }),
+  blatt: new THREE.MeshStandardMaterial({ color: 0x367c32 }),
+  maisblatt: new THREE.MeshStandardMaterial({ color: 0x438d35 }),
+  maiskolben: new THREE.MeshStandardMaterial({ color: 0xf2c94c })
+};
 
-  const stemMaterial = new THREE.MeshStandardMaterial({
-    color: 0x6c9e35
-  });
+function erstellePflanze(frucht) {
 
-  const wheatMaterial = new THREE.MeshStandardMaterial({
-    color: 0xe8bb45
-  });
+  const crop = new THREE.Group();
 
-for (let i = 0; i < 9; i++) {
-  for (let j = 0; j < 9; j++) {
+  if (frucht === "wheat") {
 
-      const crop = new THREE.Group();
+    // Weizenhalm
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.045, 0.8, 5),
+      pflanzenMaterialien.halm
+    );
 
-      // Halm
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.025, 0.045, 0.8, 5),
-        stemMaterial
+    stem.position.y = 0.4;
+    crop.add(stem);
+
+    // Goldene Weizenaehre
+    for (let k = 0; k < 6; k++) {
+
+      const grain = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 6, 5),
+        pflanzenMaterialien.weizen
       );
-      stem.position.y = 0.4;
-      crop.add(stem);
 
-// Weizenaehre aus einzelnen Koernern
-for (let k = 0; k < 6; k++) {
-  const grain = new THREE.Mesh(
-    new THREE.SphereGeometry(0.075, 6, 5),
-    wheatMaterial
-  );
+      grain.scale.set(1, 1.5, 0.8);
 
-  grain.scale.set(1, 1.5, 0.8);
-  grain.position.set(
-    k % 2 === 0 ? -0.055 : 0.055,
-    0.73 + k * 0.075,
-    0
-  );
+      grain.position.set(
+        k % 2 === 0 ? -0.055 : 0.055,
+        0.73 + k * 0.075,
+        0
+      );
 
-  crop.add(grain);
+      crop.add(grain);
+    }
+
+    const tip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.025, 0.2, 4),
+      pflanzenMaterialien.weizen
+    );
+
+    tip.position.y = 1.25;
+    crop.add(tip);
+
+  } else if (frucht === "potato") {
+
+    // Kartoffelpflanze mit buschigem Blattwerk
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.07, 0.45, 6),
+      pflanzenMaterialien.halm
+    );
+
+    stem.position.y = 0.23;
+    crop.add(stem);
+
+    for (let k = 0; k < 6; k++) {
+
+      const angle = k * Math.PI / 3;
+
+      const leaf = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 8, 6),
+        pflanzenMaterialien.blatt
+      );
+
+      leaf.scale.set(1, 0.35, 0.65);
+
+      leaf.position.set(
+        Math.cos(angle) * 0.2,
+        0.35 + (k % 2) * 0.12,
+        Math.sin(angle) * 0.2
+      );
+
+      leaf.rotation.y = angle;
+
+      crop.add(leaf);
+    }
+
+  } else if (frucht === "corn") {
+
+    // Hoher Maisstängel
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.09, 1.7, 6),
+      pflanzenMaterialien.halm
+    );
+
+    stem.position.y = 0.85;
+    crop.add(stem);
+
+    // Lange Maisblaetter
+    for (let k = 0; k < 4; k++) {
+
+      const angle = k * Math.PI / 2;
+
+      const leaf = new THREE.Mesh(
+        new THREE.ConeGeometry(0.2, 1.0, 4),
+        pflanzenMaterialien.maisblatt
+      );
+
+      leaf.position.y = 0.65 + k * 0.2;
+      leaf.rotation.z = 0.8;
+      leaf.rotation.y = angle;
+
+      crop.add(leaf);
+    }
+
+    // Gelber Maiskolben
+    const cob = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.09, 0.5, 8),
+      pflanzenMaterialien.maiskolben
+    );
+
+    cob.position.set(0.15, 1.15, 0);
+    crop.add(cob);
+  }
+
+  return crop;
 }
 
-// Feine Spitze
-const tip = new THREE.Mesh(
-  new THREE.ConeGeometry(0.025, 0.2, 4),
-  wheatMaterial
-);
 
-tip.position.y = 1.25;
-crop.add(tip);
+// ========================================
+// FELDER ERSTELLEN
+// ========================================
 
-crop.position.set(
-  x - 1.7 + i * 0.425,
-  0.12,
-  z - 1.7 + j * 0.425
-);
+function createField(x, z) {
 
-// Leicht unterschiedliche Pflanzenhoehen
-const heightVariation = 0.9 + Math.random() * 0.2;
-crop.userData.heightVariation = heightVariation;
+  const soil = box(
+    x, 0.05, z,
+    4, 0.12, 4,
+    0x70452b
+  );
+
+  createFurrows(x, z);
+
+  const field = {
+    id: fields.length + 1,
+    soil,
+    crops: [],
+    state: 0,
+    cropType: null,
+    harvestCompleted: false
+  };
+
+  soil.userData.field = field;
+  fields.push(field);
+}
+
+
+// Pflanzen fuer ein Feld vorbereiten
+function setzeFeldpflanzen(field, frucht) {
+
+  // Bisherige Pflanzen entfernen
+  field.crops.forEach(crop => {
+    scene.remove(crop);
+  });
+
+  field.crops = [];
+
+  const x = field.soil.position.x;
+  const z = field.soil.position.z;
+
+  for (let i = 0; i < 9; i++) {
+    for (let j = 0; j < 9; j++) {
+
+      const crop = erstellePflanze(frucht);
+
+      crop.position.set(
+        x - 1.7 + i * 0.425,
+        0.12,
+        z - 1.7 + j * 0.425
+      );
+
+      crop.userData.heightVariation =
+        0.9 + Math.random() * 0.2;
 
       crop.visible = false;
       crop.scale.setScalar(0.1);
 
       scene.add(crop);
-      crops.push(crop);
+      field.crops.push(crop);
     }
   }
-
-  const field = {
-    soil,
-    crops,
-    state: 0
-  };
-
-  soil.userData.field = field;
-  fields.push(field);
 }
 
 createField(-1, 1);
@@ -436,22 +548,60 @@ createField(4, 1);
 // Spielwerte
 let coins = 250;
 let wheat = 0;
+let potatoes = 0;
+let corn = 0;
 
 const message = document.getElementById("message");
 
 function updateHUD() {
   document.getElementById("coins").textContent = coins;
   document.getElementById("wheat").textContent = wheat;
+  document.getElementById("potatoes").textContent = potatoes;
+  document.getElementById("corn").textContent = corn;
 }
 
-// Felder antippen
+// ========================================
+// FELDER ANTIPPEN UND FRUCHT AUSWAEHLEN
+// ========================================
+
+let ausgewaehltesFeld = null;
+
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
+const fruchtDaten = {
+  wheat: {
+    name: "Weizen",
+    symbol: "🌾",
+    duration: 5000,
+    cost: 10
+  },
+  potato: {
+    name: "Kartoffeln",
+    symbol: "🥔",
+    duration: 8000,
+    cost: 10
+  },
+  corn: {
+    name: "Mais",
+    symbol: "🌽",
+    duration: 12000,
+    cost: 10
+  }
+};
+
+// Leeres Feld antippen
 renderer.domElement.addEventListener("pointerup", (event) => {
-  if (moved) return;
-  pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+  if (moved || ernteModus || traktorAktiv) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  pointer.x =
+    ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+  pointer.y =
+    -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
   raycaster.setFromCamera(pointer, camera);
 
@@ -463,59 +613,128 @@ renderer.domElement.addEventListener("pointerup", (event) => {
 
   const field = hits[0].object.userData.field;
 
-  // Aussäen
   if (field.state === 0) {
-    if (coins < 10) {
-      message.textContent = "Du brauchst 10 Münzen!";
-      return;
-    }
 
-    coins -= 10;
-    field.crops.forEach(crop => {
-  crop.visible = true;
-  crop.scale.setScalar(0.15);
+    ausgewaehltesFeld = field;
+
+    document.getElementById("cropDialog").style.display = "flex";
+
+  } else if (field.state === 1) {
+
+    message.textContent = "Die Pflanzen wachsen noch.";
+
+} else {
+
+  // Erntereifes Feld fuer die Ernteauswahl merken
+  ausgewaehltesFeld = field;
+
+  // Auswahlfenster anzeigen
+  document.getElementById("harvestChoice").style.display = "flex";
+
+}
 });
 
-    field.state = 1;
-    message.textContent = "Weizen wächst ...";
 
-    const startTime = performance.now();
-const duration = 5000;
+// ========================================
+// FRUCHT AUSSAEEN
+// ========================================
 
-function grow(now) {
-  if (field.state !== 1) return;
+function saeFrucht(field, frucht) {
 
-  const progress = Math.min((now - startTime) / duration, 1);
+  const daten = fruchtDaten[frucht];
+
+  if (!field || !daten || field.state !== 0) return;
+
+  if (coins < daten.cost) {
+    message.textContent = "Nicht genug Münzen!";
+    return;
+  }
+
+  coins -= daten.cost;
+
+  field.cropType = frucht;
+  field.state = 1;
+  field.harvestCompleted = false;
+  setzeFeldpflanzen(field, frucht);
 
   field.crops.forEach(crop => {
-    crop.scale.setScalar(0.15 + progress * 0.85);
+    crop.visible = true;
+    crop.scale.setScalar(0.15);
   });
 
-  if (progress < 1) {
-    requestAnimationFrame(grow);
-  } else {
-    field.state = 2;
-    message.textContent = "Weizen ist reif! Tippe zum Ernten.";
+  updateHUD();
+
+  message.textContent =
+    daten.symbol + " " + daten.name + " wächst ...";
+
+  const startTime = performance.now();
+
+  function grow(now) {
+
+    if (field.state !== 1) return;
+
+    const progress = Math.min(
+      (now - startTime) / daten.duration,
+      1
+    );
+
+    field.crops.forEach(crop => {
+
+      const variation =
+        crop.userData.heightVariation || 1;
+
+      crop.scale.setScalar(
+        (0.15 + progress * 0.85) * variation
+      );
+    });
+
+    if (progress < 1) {
+
+      requestAnimationFrame(grow);
+
+    } else {
+
+      field.state = 2;
+
+      message.textContent =
+        daten.symbol + " " + daten.name +
+        " ist erntereif!";
+    }
   }
+
+  requestAnimationFrame(grow);
 }
 
-requestAnimationFrame(grow);
 
-  // Wachstum
-  } else if (field.state === 1) {
-    message.textContent = "Der Weizen wächst noch.";
+// ========================================
+// AUSWAHLFENSTER BEDIENEN
+// ========================================
 
-  // Ernten
-  } else {
-    field.state = 0;
-    field.crops.forEach(crop => crop.visible = false);
+document.querySelectorAll("[data-crop]").forEach(button => {
 
-    wheat += 10;
-    message.textContent = "+10 Weizen geerntet!";
-  }
+  button.addEventListener("click", () => {
 
-  updateHUD();
+    if (!ausgewaehltesFeld) return;
+
+    const frucht = button.dataset.crop;
+
+    saeFrucht(ausgewaehltesFeld, frucht);
+
+    document.getElementById("cropDialog").style.display = "none";
+    ausgewaehltesFeld = null;
+  });
 });
+
+// Fruchtauswahl abbrechen
+document.getElementById("cancelCrop").addEventListener(
+  "click",
+  () => {
+    document.getElementById("cropDialog").style.display = "none";
+    ausgewaehltesFeld = null;
+  }
+);
+ 
+
 // Traktor durch Anklicken auswaehlen
 let traktorAktiv = false;
 
@@ -564,16 +783,30 @@ document.getElementById("exitTractor").addEventListener(
 
 // Verkaufen
 window.sell = function() {
-  if (wheat === 0) {
-    message.textContent = "Ernte zuerst etwas Weizen!";
+
+  const erloes =
+    wheat * 9 +
+    potatoes * 4 +
+    corn * 6;
+
+  if (erloes === 0) {
+    message.textContent = "Dein Lager ist leer!";
     return;
   }
 
-  coins += wheat * 3;
-  wheat = 0;
+  // Einnahmen gutschreiben
+  coins += erloes;
 
+  // Lager leeren
+  wheat = 0;
+  potatoes = 0;
+  corn = 0;
+
+  // Anzeige aktualisieren
   updateHUD();
-  message.textContent = "Weizen erfolgreich verkauft!";
+
+  message.textContent =
+    "💰 Ernte verkauft! +" + erloes + " Münzen";
 };
 
 // Weitere Schaltflächen
@@ -779,6 +1012,7 @@ renderer.setAnimationLoop(() => {
   // Traktor bewegen und Kollisionen pruefen
   updateTractor(delta);
   pruefeFeldnaehe();
+  ernteWeizen();
 
 
   // Spielwelt darstellen
@@ -864,7 +1098,7 @@ const tractorClock = new THREE.Clock();
 
 let tractorHeading = 0;
 
-const tractorSpeed = 3;
+const tractorSpeed = 12;
 const tractorTurnSpeed = 1.8;
 
 // Hindernisse auf dem Bauernhof
@@ -1114,8 +1348,22 @@ function starteErnteAnsicht(field) {
   if (!field || !spielTraktor) return;
 
   ernteModus = true;
+  document.getElementById("harvestProgress").style.display = "block";
   document.getElementById("cancelHarvestMode").style.display = "block";
   aktuellesErntefeld = field;
+  // Ernteflaeche fuer das ausgewaehlte Feld vorbereiten
+erntePflanzen.forEach(pflanze => {
+  pflanze.visible = true;
+});
+
+// Fortschritt zuruecksetzen
+document.getElementById("harvestProgressText").textContent =
+  "🌾 Ernte: 0 %";
+
+document.getElementById("harvestProgressFill").style.width =
+  "0%";
+
+console.log("Ernte gestartet fuer Feld:", field.id);
 
   // Bisherige Kamera sichern
   gespeicherteKameraPosition = camera.position.clone();
@@ -1253,6 +1501,88 @@ document.getElementById("cancelHarvest").addEventListener(
 );
 
 // ========================================
+// WEIZEN MIT DEM TRAKTOR ERNTEN
+// ========================================
+
+function ernteWeizen() {
+
+  if (!ernteModus || !spielTraktor) return;
+
+  const traktorX = spielTraktor.position.x;
+  const traktorZ = spielTraktor.position.z;
+
+  for (const pflanze of erntePflanzen) {
+
+    // Bereits geerntete Pflanzen ueberspringen
+    if (!pflanze.visible) continue;
+
+    // Position der Pflanze im grossen Feld
+    const pflanzeX =
+      ernteBereich.position.x + pflanze.position.x;
+
+    const pflanzeZ =
+      ernteBereich.position.z + pflanze.position.z;
+
+    const abstand = Math.hypot(
+      traktorX - pflanzeX,
+      traktorZ - pflanzeZ
+    );
+
+    // Pflanze beim Ueberfahren ernten
+    if (abstand < 3.0) {
+      pflanze.visible = false;
+    }
+  }
+  // Erntefortschritt berechnen
+const gesamt = erntePflanzen.length;
+
+const geerntet = erntePflanzen.filter(
+  pflanze => !pflanze.visible
+).length;
+
+const prozent = Math.round(
+  (geerntet / gesamt) * 100
+);
+
+// Fortschrittsanzeige aktualisieren
+document.getElementById("harvestProgressText").textContent =
+  `🌾 Ernte: ${prozent} %`;
+
+document.getElementById("harvestProgressFill").style.width =
+  `${prozent}%`;
+  // Ernte bei 100 Prozent abschliessen
+// Ernte bei 100 Prozent abschliessen
+if (geerntet === gesamt && gesamt > 0) {
+
+  // Doppelte Belohnung verhindern
+  ernteModus = false;
+  ernteVorbereitung = true;
+
+  wheat += 10;
+  updateHUD();
+
+  // Kleines Feld auf dem Hof leeren
+  if (aktuellesErntefeld) {
+    aktuellesErntefeld.state = 0;
+
+    aktuellesErntefeld.crops.forEach(crop => {
+      crop.visible = false;
+    });
+  }
+
+  // Traktor stoppen
+  joystickInput.x = 0;
+  joystickInput.y = 0;
+
+  // Erfolgsfenster anzeigen
+  document.getElementById("harvestSuccess").style.display = "flex";
+
+  message.textContent = "🌾 Ernte abgeschlossen!";
+}
+// Ende der Funktion ernteWeizen()
+}
+
+// ========================================
 // ERNTEMODUS ABBRECHEN
 // ========================================
 
@@ -1260,7 +1590,16 @@ const abbrechenButton =
   document.getElementById("cancelHarvestMode");
 
 function beendeErnteModus() {
+// Erntefortschritt zuruecksetzen
+erntePflanzen.forEach(pflanze => {
+  pflanze.visible = true;
+});
 
+document.getElementById("harvestProgressText").textContent =
+  "🌾 Ernte: 0 %";
+
+document.getElementById("harvestProgressFill").style.width =
+  "0%";
   if (!ernteModus) return;
 
   // Traktor stoppen
@@ -1279,6 +1618,7 @@ function beendeErnteModus() {
 
   // Grosses Feld ausblenden
   ernteBereich.visible = false;
+  document.getElementById("harvestProgress").style.display = "none";
 
   // Erntemodus beenden
   ernteModus = false;
@@ -1310,4 +1650,72 @@ function beendeErnteModus() {
 abbrechenButton.addEventListener(
   "click",
   beendeErnteModus
+);
+// Nach erfolgreicher Ernte zum Bauernhof zurueckkehren
+document.getElementById("harvestContinue").addEventListener(
+  "click",
+  () => {
+
+    document.getElementById("harvestSuccess").style.display = "none";
+
+    // Rueckkehrfunktion wieder aktivieren
+    ernteModus = true;
+
+    beendeErnteModus();
+
+    message.textContent =
+      "🌾 Erfolgreich geerntet! +10 Weizen";
+  }
+);
+// ========================================
+// AUTOMATISCHE ERNTE
+// ========================================
+
+function gutschriftErnte(field) {
+  const frucht = field.cropType || "wheat";
+
+  if (frucht === "potato") {
+    potatoes += 10;
+  } else if (frucht === "corn") {
+    corn += 10;
+  } else {
+    wheat += 10;
+  }
+
+  updateHUD();
+}
+
+document.getElementById("autoHarvest").addEventListener(
+  "click",
+  () => {
+    const field = ausgewaehltesFeld;
+
+    document.getElementById("harvestChoice").style.display = "none";
+    ausgewaehltesFeld = null;
+
+    if (!field || field.state !== 2) return;
+
+    gutschriftErnte(field);
+
+    field.state = 0;
+    field.harvestCompleted = true;
+
+    field.crops.forEach(crop => {
+      crop.visible = false;
+    });
+
+    const daten = fruchtDaten[field.cropType || "wheat"];
+
+    message.textContent =
+      `${daten.symbol} Erfolgreich geerntet! +10 ${daten.name}`;
+  }
+);
+
+// Auswahl abbrechen
+document.getElementById("cancelHarvestChoice").addEventListener(
+  "click",
+  () => {
+    document.getElementById("harvestChoice").style.display = "none";
+    ausgewaehltesFeld = null;
+  }
 );

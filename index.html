@@ -10,7 +10,8 @@
 <div id="hud">
   <span>🪙 <b id="coins">250</b></span>
   <span>🌾 <b id="wheat">0</b></span>
-  <span>☀️</span>
+  <span>🥔 <b id="potatoes">0</b></span>
+  <span>🌽 <b id="corn">0</b></span>
 </div>
 <div id="message">Tippe auf ein Feld!</div>
 <div id="menu">
@@ -41,6 +42,69 @@
         style="display:none;">
   ✕ Ernte abbrechen
 </button>
+<!-- Fortschritt der Ernte -->
+<div id="harvestProgress" style="display:none;">
+  <div id="harvestProgressText">🌾 Ernte: 0 %</div>
+  <div id="harvestProgressBar">
+    <div id="harvestProgressFill"></div>
+  </div>
+</div>
+<!-- Erfolgreiche Ernte -->
+<div id="harvestSuccess" style="display:none;">
+  <div class="fieldDialogBox">
+    <h3>🏆 Erfolgreich geerntet!</h3>
+    <p class="harvestReward">Belohnung</p>
+    <div class="harvestRewardAmount">10 × 🌾</div>
+    <button id="harvestContinue" type="button">
+      ✅ Weiter
+    </button>
+  </div>
+</div>
+<!-- Auswahl der Feldfrucht -->
+<div id="cropDialog" style="display:none;">
+  <div class="fieldDialogBox">
+    <h3>🌱 Was möchtest du anbauen?</h3>
+
+    <div class="cropOptions">
+      <button type="button" data-crop="wheat">
+        🌾 Weizen
+      </button>
+
+      <button type="button" data-crop="potato">
+        🥔 Kartoffeln
+      </button>
+
+      <button type="button" data-crop="corn">
+        🌽 Mais
+      </button>
+    </div>
+
+    <button type="button" id="cancelCrop">
+      Abbrechen
+    </button>
+  </div>
+</div>
+<!-- Erntemethode auswählen -->
+<div id="harvestChoice" style="display:none;">
+  <div class="fieldDialogBox">
+    <h3>🌾 Wie möchtest du ernten?</h3>
+
+    <div class="cropOptions">
+      <button id="autoHarvest" type="button">
+        ⚡ Automatisch ernten
+      </button>
+
+      <button id="manualHarvest" type="button">
+        🚜 Selbst mit dem Traktor ernten
+      </button>
+    </div>
+
+    <button id="cancelHarvestChoice" type="button">
+      Abbrechen
+    </button>
+  </div>
+</div>
+
 <script type="module" src="game.js"></script>
 </body>
 </html>
