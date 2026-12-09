@@ -1,0 +1,707 @@
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js";
+import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
+
+// Spielwelt
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bd5f4);
+
+// Kamera
+const camera = new THREE.OrthographicCamera(
+  -12, 12, 12, -12, 0.1, 100
+);
+camera.position.set(16, 22, 25);
+camera.lookAt(0, 0, 0);
+
+// Darstellung
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+// Beleuchtung
+scene.add(new THREE.HemisphereLight(0xffffff, 0x68834e, 2.4));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(-5, 15, 10);
+scene.add(sun);
+
+// Gebäude und Objekte
+function box(x, y, z, w, h, d, color) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color })
+  );
+
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  return mesh;
+}
+
+function roof(x, z, width, depth, height) {
+  const mesh = new THREE.Mesh(
+    new THREE.ConeGeometry(Math.max(width, depth) * 0.76, 1.7, 4),
+    new THREE.MeshStandardMaterial({ color: 0xb94b2f })
+  );
+
+  mesh.rotation.y = Math.PI / 4;
+  mesh.position.set(x, height, z);
+  scene.add(mesh);
+}
+
+// Landschaft
+box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
+
+// Natuerlicher gerader Feldweg
+const weg = new THREE.Group();
+
+// Erdiger Untergrund
+const wegMaterial = new THREE.MeshStandardMaterial({
+  color: 0xb99a70,
+  roughness: 1
+});
+
+const wegBoden = new THREE.Mesh(
+new THREE.PlaneGeometry(1.8, 24),
+  wegMaterial
+);
+
+wegBoden.rotation.x = -Math.PI / 2;
+wegBoden.position.y = 0.015;
+weg.add(wegBoden);
+
+// Zwei Fahrspuren
+const spurMaterial = new THREE.MeshStandardMaterial({
+  color: 0x96764e,
+  roughness: 1
+});
+
+for (const x of [-0.5, 0.5]) {
+  const spur = new THREE.Mesh(
+new THREE.PlaneGeometry(0.3, 24),
+    spurMaterial
+  );
+
+  spur.rotation.x = -Math.PI / 2;
+  spur.position.set(x, 0.025, 0);
+  weg.add(spur);
+}
+
+// Grasstreifen in der Mitte
+const grasMaterial = new THREE.MeshStandardMaterial({
+  color: 0x719e4d,
+  roughness: 1
+});
+
+const gras = new THREE.Mesh(
+ new THREE.PlaneGeometry(0.25, 24),
+  grasMaterial
+);
+
+gras.rotation.x = -Math.PI / 2;
+gras.position.y = 0.03;
+weg.add(gras);
+
+// Position auf dem Boden
+weg.position.set(-6.3, 0, 8);
+
+scene.add(weg);
+
+// Echtes 3D-Bauernhaus laden
+const hausLoader = new GLTFLoader();
+
+hausLoader.load(
+  "grafik/gebaeude/farmhouse-light.glb",
+
+  function (gltf) {
+    const haus = gltf.scene;
+
+    // Modell auf die gewünschte Größe skalieren
+    const bounds = new THREE.Box3().setFromObject(haus);
+    const size = bounds.getSize(new THREE.Vector3());
+
+    // Hausbreite auf ungefähr 4 Einheiten bringen
+    const scale = 8 / Math.max(size.x, size.z);
+    haus.scale.setScalar(scale);
+
+    // Modell auf dem Boden und an der alten Position platzieren
+    const scaledBounds = new THREE.Box3().setFromObject(haus);
+    const center = scaledBounds.getCenter(new THREE.Vector3());
+
+    haus.position.set(
+      -5 - center.x,
+      -scaledBounds.min.y,
+      -6 - center.z
+    );
+
+    scene.add(haus);
+
+    console.log("Bauernhaus erfolgreich geladen!");
+  },
+
+  undefined,
+
+  function (error) {
+    console.error("Bauernhaus konnte nicht geladen werden:", error);
+  }
+);
+
+// Echtes 3D-Huehnerstallmodell laden
+const stallLoader = new GLTFLoader();
+
+stallLoader.load(
+  "grafik/gebaeude/chicken-coop.glb",
+
+  function (gltf) {
+    const stall = gltf.scene;
+
+    // Modell auf passende Groesse bringen
+    const bounds = new THREE.Box3().setFromObject(stall);
+    const size = bounds.getSize(new THREE.Vector3());
+
+    const scale = 5 / Math.max(size.x, size.z);
+    stall.scale.setScalar(scale);
+
+    // Stall auf bisherigem Bauplatz platzieren
+    const scaledBounds = new THREE.Box3().setFromObject(stall);
+    const center = scaledBounds.getCenter(new THREE.Vector3());
+
+    stall.position.set(
+      5 - center.x,
+      -scaledBounds.min.y,
+      -6 - center.z
+    );
+
+    scene.add(stall);
+
+    console.log("Huehnerstall erfolgreich geladen!");
+  },
+
+  undefined,
+
+  function (error) {
+    console.error("Huehnerstall konnte nicht geladen werden:", error);
+  }
+);
+
+// Echtes 3D-Verkaufsstandmodell laden
+const verkaufLoader = new GLTFLoader();
+
+verkaufLoader.load(
+  "grafik/gebaeude/farm-stand-light.glb",
+
+  function (gltf) {
+    const stand = gltf.scene;
+
+    // Modell auf passende Groesse bringen
+    const bounds = new THREE.Box3().setFromObject(stand);
+    const size = bounds.getSize(new THREE.Vector3());
+
+    const scale = 3 / Math.max(size.x, size.z);
+    stand.scale.setScalar(scale);
+
+    // Auf dem bisherigen Bauplatz platzieren
+    const scaledBounds = new THREE.Box3().setFromObject(stand);
+    const center = scaledBounds.getCenter(new THREE.Vector3());
+
+    stand.position.set(
+      5 - center.x,
+      -scaledBounds.min.y,
+      5 - center.z
+    );
+
+    scene.add(stand);
+
+    console.log("Verkaufsstand erfolgreich geladen!");
+  },
+
+  undefined,
+
+  function (error) {
+    console.error("Verkaufsstand konnte nicht geladen werden:", error);
+  }
+);
+
+// Echtes 3D-Traktormodell laden
+const loader = new GLTFLoader();
+
+loader.load(
+  "grafik/fahrzeuge/low-poly-traktor.glb",
+
+  function (gltf) {
+    const traktor = gltf.scene;
+
+    // Modell auf passende Größe bringen
+    const bounds = new THREE.Box3().setFromObject(traktor);
+    const size = bounds.getSize(new THREE.Vector3());
+
+    traktor.scale.setScalar(2.5 / Math.max(size.x, size.y, size.z));
+
+    // Modell mittig auf dem Feldweg platzieren
+    const scaledBounds = new THREE.Box3().setFromObject(traktor);
+    const center = scaledBounds.getCenter(new THREE.Vector3());
+
+    traktor.position.set(
+      -7 - center.x,
+      -scaledBounds.min.y,
+      3 - center.z
+    );
+
+    scene.add(traktor);
+    console.log("Traktor erfolgreich geladen!");
+  },
+
+  undefined,
+
+  function (error) {
+    console.error("Traktor konnte nicht geladen werden:", error);
+  }
+);
+
+// Sichtbare Ackerfurchen
+function createFurrows(x, z) {
+  const furrows = new THREE.Group();
+
+  for (let i = 0; i < 8; i++) {
+    const furrow = new THREE.Mesh(
+      new THREE.BoxGeometry(3.85, 0.08, 0.22),
+      new THREE.MeshStandardMaterial({
+        color: 0x98613a,
+        roughness: 1
+      })
+    );
+
+    furrow.position.set(0, 0.15, -1.65 + i * 0.47);
+    furrows.add(furrow);
+  }
+
+  furrows.position.set(x, 0, z);
+  scene.add(furrows);
+
+  return furrows;
+}
+// Baeume laden und platzieren
+function ladeBaeume(datei, positionen, hoehe) {
+  const loader = new GLTFLoader();
+
+  loader.load(
+    datei,
+    function (gltf) {
+      const vorlage = gltf.scene;
+
+      const bounds = new THREE.Box3().setFromObject(vorlage);
+      const size = bounds.getSize(new THREE.Vector3());
+
+      const scale = hoehe / size.y;
+      vorlage.scale.setScalar(scale);
+
+      const scaledBounds = new THREE.Box3().setFromObject(vorlage);
+      const center = scaledBounds.getCenter(new THREE.Vector3());
+
+      positionen.forEach(([x, z], index) => {
+        const baum = vorlage.clone(true);
+
+        baum.position.set(
+          x - center.x,
+          -scaledBounds.min.y,
+          z - center.z
+        );
+
+        baum.rotation.y = index * 1.2;
+
+        scene.add(baum);
+      });
+
+      console.log("Baeume erfolgreich geladen:", datei);
+    },
+    undefined,
+    function (error) {
+      console.error("Baum konnte nicht geladen werden:", error);
+    }
+  );
+}
+
+// Drei Apfelbaeume
+ladeBaeume(
+  "grafik/baeume/low-poly-apple-tree.glb",
+  [
+    [-12, -9],
+    [-11, -4],
+    [9, 9]
+  ],
+  3.5
+);
+
+// Vier Eichen
+ladeBaeume(
+  "grafik/baeume/low-poly-oak-tree.glb",
+  [
+    [-15, 10],
+    [14, -12],
+    [16, -5],
+    [13, 13]
+  ],
+  5
+);
+
+// Felder und Pflanzen
+const fields = [];
+
+function createField(x, z) {
+  const soil = box(x, 0.05, z, 4, 0.12, 4, 0x70452b);
+  createFurrows(x, z);
+
+  const crops = [];
+
+  const stemMaterial = new THREE.MeshStandardMaterial({
+    color: 0x6c9e35
+  });
+
+  const wheatMaterial = new THREE.MeshStandardMaterial({
+    color: 0xe8bb45
+  });
+
+for (let i = 0; i < 9; i++) {
+  for (let j = 0; j < 9; j++) {
+
+      const crop = new THREE.Group();
+
+      // Halm
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.045, 0.8, 5),
+        stemMaterial
+      );
+      stem.position.y = 0.4;
+      crop.add(stem);
+
+// Weizenaehre aus einzelnen Koernern
+for (let k = 0; k < 6; k++) {
+  const grain = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 6, 5),
+    wheatMaterial
+  );
+
+  grain.scale.set(1, 1.5, 0.8);
+  grain.position.set(
+    k % 2 === 0 ? -0.055 : 0.055,
+    0.73 + k * 0.075,
+    0
+  );
+
+  crop.add(grain);
+}
+
+// Feine Spitze
+const tip = new THREE.Mesh(
+  new THREE.ConeGeometry(0.025, 0.2, 4),
+  wheatMaterial
+);
+
+tip.position.y = 1.25;
+crop.add(tip);
+
+crop.position.set(
+  x - 1.7 + i * 0.425,
+  0.12,
+  z - 1.7 + j * 0.425
+);
+
+// Leicht unterschiedliche Pflanzenhoehen
+const heightVariation = 0.9 + Math.random() * 0.2;
+crop.userData.heightVariation = heightVariation;
+
+      crop.visible = false;
+      crop.scale.setScalar(0.1);
+
+      scene.add(crop);
+      crops.push(crop);
+    }
+  }
+
+  const field = {
+    soil,
+    crops,
+    state: 0
+  };
+
+  soil.userData.field = field;
+  fields.push(field);
+}
+
+createField(-1, 1);
+createField(4, 1);
+
+// Spielwerte
+let coins = 250;
+let wheat = 0;
+
+const message = document.getElementById("message");
+
+function updateHUD() {
+  document.getElementById("coins").textContent = coins;
+  document.getElementById("wheat").textContent = wheat;
+}
+
+// Felder antippen
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+renderer.domElement.addEventListener("pointerdown", (event) => {
+  pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+
+  const hits = raycaster.intersectObjects(
+    fields.map(field => field.soil)
+  );
+
+  if (!hits.length) return;
+
+  const field = hits[0].object.userData.field;
+
+  // Aussäen
+  if (field.state === 0) {
+    if (coins < 10) {
+      message.textContent = "Du brauchst 10 Münzen!";
+      return;
+    }
+
+    coins -= 10;
+    field.crops.forEach(crop => {
+  crop.visible = true;
+  crop.scale.setScalar(0.15);
+});
+
+    field.state = 1;
+    message.textContent = "Weizen wächst ...";
+
+    const startTime = performance.now();
+const duration = 5000;
+
+function grow(now) {
+  if (field.state !== 1) return;
+
+  const progress = Math.min((now - startTime) / duration, 1);
+
+  field.crops.forEach(crop => {
+    crop.scale.setScalar(0.15 + progress * 0.85);
+  });
+
+  if (progress < 1) {
+    requestAnimationFrame(grow);
+  } else {
+    field.state = 2;
+    message.textContent = "Weizen ist reif! Tippe zum Ernten.";
+  }
+}
+
+requestAnimationFrame(grow);
+
+  // Wachstum
+  } else if (field.state === 1) {
+    message.textContent = "Der Weizen wächst noch.";
+
+  // Ernten
+  } else {
+    field.state = 0;
+    field.crops.forEach(crop => crop.visible = false);
+
+    wheat += 10;
+    message.textContent = "+10 Weizen geerntet!";
+  }
+
+  updateHUD();
+});
+
+// Verkaufen
+window.sell = function() {
+  if (wheat === 0) {
+    message.textContent = "Ernte zuerst etwas Weizen!";
+    return;
+  }
+
+  coins += wheat * 3;
+  wheat = 0;
+
+  updateHUD();
+  message.textContent = "Weizen erfolgreich verkauft!";
+};
+
+// Weitere Schaltflächen
+window.build = function() {
+  message.textContent = "Neue Gebäude kommen bald!";
+};
+
+window.resetView = function() {
+  message.textContent = "Willkommen auf deinem Bauernhof!";
+};
+
+
+// Kamerasteuerung fuer PC und Smartphone
+
+const startPosition = camera.position.clone();
+const startTarget = new THREE.Vector3(0, 0, 0);
+
+let cameraTarget = startTarget.clone();
+let zoomSize = 18;
+
+const minZoom = 7;
+const maxZoom = 26;
+
+const pointers = new Map();
+let lastPinchDistance = 0;
+let moved = false;
+
+function updateCamera() {
+  camera.position.copy(startPosition).add(cameraTarget);
+  camera.lookAt(cameraTarget);
+  resize();
+}
+
+function resize() {
+  const aspect = window.innerWidth / window.innerHeight;
+
+  camera.left = -zoomSize * aspect;
+  camera.right = zoomSize * aspect;
+  camera.top = zoomSize;
+  camera.bottom = -zoomSize;
+
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+// Zoom mit Mausrad
+renderer.domElement.addEventListener("wheel", (event) => {
+  event.preventDefault();
+
+  zoomSize *= event.deltaY > 0 ? 1.1 : 0.9;
+  zoomSize = THREE.MathUtils.clamp(
+    zoomSize,
+    minZoom,
+    maxZoom
+  );
+
+  updateCamera();
+}, { passive: false });
+
+// Abstand zwischen zwei Fingern
+function pointerDistance() {
+  const points = [...pointers.values()];
+
+  if (points.length < 2) return 0;
+
+  return Math.hypot(
+    points[0].x - points[1].x,
+    points[0].y - points[1].y
+  );
+}
+
+// Finger oder Maus aufsetzen
+renderer.domElement.addEventListener("pointerdown", (event) => {
+  pointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY
+  });
+
+  if (pointers.size === 2) {
+    lastPinchDistance = pointerDistance();
+  }
+});
+
+// Kamera verschieben und zoomen
+renderer.domElement.addEventListener("pointermove", (event) => {
+  if (!pointers.has(event.pointerId)) return;
+
+  const previous = pointers.get(event.pointerId);
+
+  const dx = event.clientX - previous.x;
+  const dy = event.clientY - previous.y;
+
+  pointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY
+  });
+
+  if (Math.abs(dx) + Math.abs(dy) > 2) {
+    moved = true;
+  }
+
+  // Zwei Finger: Zoom
+  if (pointers.size === 2) {
+    const distance = pointerDistance();
+
+    if (lastPinchDistance > 0 && distance > 0) {
+      zoomSize *= lastPinchDistance / distance;
+
+      zoomSize = THREE.MathUtils.clamp(
+        zoomSize,
+        minZoom,
+        maxZoom
+      );
+
+      updateCamera();
+    }
+
+    lastPinchDistance = distance;
+    return;
+  }
+
+  // Ein Finger oder Maus: Kamera verschieben
+  if (pointers.size === 1) {
+    const speed = zoomSize * 0.002;
+
+    const right = new THREE.Vector3();
+    right.setFromMatrixColumn(camera.matrixWorld, 0);
+
+    const forward = new THREE.Vector3();
+    forward.setFromMatrixColumn(camera.matrixWorld, 1);
+
+    right.y = 0;
+    forward.y = 0;
+
+    right.normalize();
+    forward.normalize();
+
+    cameraTarget.addScaledVector(right, -dx * speed);
+    cameraTarget.addScaledVector(forward, dy * speed);
+
+    cameraTarget.x = THREE.MathUtils.clamp(
+      cameraTarget.x, -12, 12
+    );
+
+    cameraTarget.z = THREE.MathUtils.clamp(
+      cameraTarget.z, -12, 12
+    );
+
+    updateCamera();
+  }
+});
+
+// Finger oder Maus loslassen
+function releasePointer(event) {
+  pointers.delete(event.pointerId);
+  lastPinchDistance = 0;
+}
+
+renderer.domElement.addEventListener("pointerup", releasePointer);
+renderer.domElement.addEventListener("pointercancel", releasePointer);
+
+// Hof-Button: Ausgangsansicht wiederherstellen
+window.resetView = function() {
+  cameraTarget.set(0, 0, 0);
+  zoomSize = 18;
+
+  updateCamera();
+
+  document.getElementById("message").textContent =
+    "Willkommen auf deinem Bauernhof!";
+};
+
+// Bildschirmgroesse
+window.addEventListener("resize", resize);
+
+updateCamera();
+
+// Spiel starten
+renderer.setAnimationLoop(() => {
+  renderer.render(scene, camera);
+});
