@@ -245,3 +245,11 @@ button{flex:1;border:2px solid #b4a981;border-radius:20px;background:#fff7dc;col
   font-size: 14px;
   background: #fff7dc;
 }
+.fieldDialogBox {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fieldDialogBox button {
+  -webkit-tap-highlight-color: transparent;
+}

@@ -1,5 +1,13 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
+import { fruchtDaten } from "./fruechte.js";
+import {
+  lager,
+  einlagern,
+  bestand,
+  entnehmen,
+  alleBestaende
+} from "./lager.js";
 
 // Spielwelt
 const scene = new THREE.Scene();
@@ -555,9 +563,15 @@ const message = document.getElementById("message");
 
 function updateHUD() {
   document.getElementById("coins").textContent = coins;
-  document.getElementById("wheat").textContent = wheat;
-  document.getElementById("potatoes").textContent = potatoes;
-  document.getElementById("corn").textContent = corn;
+
+  document.getElementById("wheat").textContent =
+    bestand("wheat");
+
+  document.getElementById("potatoes").textContent =
+    bestand("potato");
+
+  document.getElementById("corn").textContent =
+    bestand("corn");
 }
 
 // ========================================
@@ -569,26 +583,6 @@ let ausgewaehltesFeld = null;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
-const fruchtDaten = {
-  wheat: {
-    name: "Weizen",
-    symbol: "🌾",
-    duration: 5000,
-    cost: 10
-  },
-  potato: {
-    name: "Kartoffeln",
-    symbol: "🥔",
-    duration: 8000,
-    cost: 10
-  },
-  corn: {
-    name: "Mais",
-    symbol: "🌽",
-    duration: 12000,
-    cost: 10
-  }
-};
 
 // Leeres Feld antippen
 renderer.domElement.addEventListener("pointerup", (event) => {
@@ -781,28 +775,33 @@ document.getElementById("exitTractor").addEventListener(
   }
 );
 
-// Verkaufen
+// Universeller Verkauf
 window.sell = function() {
 
-  const erloes =
-    wheat * 9 +
-    potatoes * 4 +
-    corn * 6;
+  let erloes = 0;
+
+  // Alle bekannten Fruechte berechnen
+  for (const [frucht, daten] of Object.entries(fruchtDaten)) {
+    erloes += bestand(frucht) * daten.price;
+  }
 
   if (erloes === 0) {
     message.textContent = "Dein Lager ist leer!";
     return;
   }
 
+  // Lagerbestaende verkaufen
+  for (const frucht of Object.keys(fruchtDaten)) {
+    const menge = bestand(frucht);
+
+    if (menge > 0) {
+      entnehmen(frucht, menge);
+    }
+  }
+
   // Einnahmen gutschreiben
   coins += erloes;
 
-  // Lager leeren
-  wheat = 0;
-  potatoes = 0;
-  corn = 0;
-
-  // Anzeige aktualisieren
   updateHUD();
 
   message.textContent =
@@ -1259,12 +1258,13 @@ function updateTractor(delta) {
 let erkanntesFeld = null;
 
 // ========================================
-// GROSSES ERNTEFELD
+// ========================================
+// GROSSES UNIVERSELLES ERNTEFELD
 // ========================================
 
 const ernteBereich = new THREE.Group();
 
-// Grosses Feld mit 20 x 20 Einheiten
+// Feldboden
 const ernteBoden = new THREE.Mesh(
   new THREE.BoxGeometry(20, 0.15, 20),
   new THREE.MeshStandardMaterial({
@@ -1275,61 +1275,46 @@ const ernteBoden = new THREE.Mesh(
 
 ernteBereich.add(ernteBoden);
 
-// Weizenpflanzen
+// Alle Pflanzen des aktuellen Erntefeldes
 const erntePflanzen = [];
 
-const ernteHalmMaterial = new THREE.MeshStandardMaterial({
-  color: 0x769b38
-});
+// Pflanzen passend zur Frucht erzeugen
+function erstelleErntePflanzen(frucht) {
 
-const ernteAehrenMaterial = new THREE.MeshStandardMaterial({
-  color: 0xe8bb45
-});
+  // Alte Pflanzen entfernen
+  erntePflanzen.forEach(pflanze => {
+    ernteBereich.remove(pflanze);
+  });
 
-// 225 Pflanzen
-for (let x = 0; x < 15; x++) {
-  for (let z = 0; z < 15; z++) {
+  erntePflanzen.length = 0;
 
-    const pflanze = new THREE.Group();
+  // 225 Pflanzen auf dem grossen Feld
+  for (let x = 0; x < 15; x++) {
+    for (let z = 0; z < 15; z++) {
 
-    const halm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035, 0.05, 1, 5),
-      ernteHalmMaterial
-    );
+      // Universelles Pflanzenmodell verwenden
+      const pflanze = erstellePflanze(frucht);
 
-    halm.position.y = 0.5;
-    pflanze.add(halm);
-
-    for (let k = 0; k < 6; k++) {
-      const korn = new THREE.Mesh(
-        new THREE.SphereGeometry(0.1, 6, 5),
-        ernteAehrenMaterial
+      pflanze.position.set(
+        -9 + x * 1.25,
+        0.1,
+        -9 + z * 1.25
       );
 
-      korn.position.set(
-        k % 2 === 0 ? -0.07 : 0.07,
-        0.85 + k * 0.09,
-        0
-      );
+      // Leichte Hoehenunterschiede
+      const variation = 0.9 + Math.random() * 0.2;
+      pflanze.scale.setScalar(variation);
 
-      pflanze.add(korn);
+      pflanze.visible = true;
+
+      ernteBereich.add(pflanze);
+      erntePflanzen.push(pflanze);
     }
-
-    pflanze.position.set(
-      -9 + x * 1.25,
-      0.1,
-      -9 + z * 1.25
-    );
-
-    ernteBereich.add(pflanze);
-    erntePflanzen.push(pflanze);
   }
 }
 
-// Separater Bereich ausserhalb des Bauernhofs
+// Separater Arbeitsbereich
 ernteBereich.position.set(60, 0, 0);
-
-// Zunaechst unsichtbar
 ernteBereich.visible = false;
 
 scene.add(ernteBereich);
@@ -1351,6 +1336,8 @@ function starteErnteAnsicht(field) {
   document.getElementById("harvestProgress").style.display = "block";
   document.getElementById("cancelHarvestMode").style.display = "block";
   aktuellesErntefeld = field;
+  // Passende Pflanzen fuer das ausgewaehlte Feld
+erstelleErntePflanzen(field.cropType || "wheat");
   // Ernteflaeche fuer das ausgewaehlte Feld vorbereiten
 erntePflanzen.forEach(pflanze => {
   pflanze.visible = true;
@@ -1461,7 +1448,11 @@ function pruefeFeldnaehe() {
     "translate(0px, 0px)";
 
   message.textContent = "🌾 Feld erreicht!";
+const frucht = erkanntesFeld.cropType || "wheat";
+const daten = fruchtDaten[frucht];
 
+document.getElementById("fieldDialogTitle").textContent =
+  `${daten.symbol} ${daten.name} ernten?`;
   document.getElementById("fieldDialog").style.display = "flex";
 }
 
@@ -1558,8 +1549,14 @@ if (geerntet === gesamt && gesamt > 0) {
   ernteModus = false;
   ernteVorbereitung = true;
 
-  wheat += 10;
+// Passende Frucht ins universelle Lager buchen
+const frucht = aktuellesErntefeld?.cropType || "wheat";
+const daten = fruchtDaten[frucht];
+
+if (daten) {
+  einlagern(frucht, daten.reward);
   updateHUD();
+}
 
   // Kleines Feld auf dem Hof leeren
   if (aktuellesErntefeld) {
@@ -1575,6 +1572,12 @@ if (geerntet === gesamt && gesamt > 0) {
   joystickInput.y = 0;
 
   // Erfolgsfenster anzeigen
+  // Passende Belohnung im Erfolgsfenster anzeigen
+const belohnungFrucht = aktuellesErntefeld?.cropType || "wheat";
+const belohnungDaten = fruchtDaten[belohnungFrucht];
+
+document.querySelector(".harvestRewardAmount").textContent =
+  `${belohnungDaten.reward} × ${belohnungDaten.symbol}`;
   document.getElementById("harvestSuccess").style.display = "flex";
 
   message.textContent = "🌾 Ernte abgeschlossen!";
@@ -1671,15 +1674,25 @@ document.getElementById("harvestContinue").addEventListener(
 // AUTOMATISCHE ERNTE
 // ========================================
 
+// Universelle Erntegutschrift
 function gutschriftErnte(field) {
-  const frucht = field.cropType || "wheat";
 
-  if (frucht === "potato") {
-    potatoes += 10;
+  const frucht = field.cropType || "wheat";
+  const daten = fruchtDaten[frucht];
+
+  if (!daten) return;
+
+  // Neues universelles Lager
+  einlagern(frucht, daten.reward);
+
+  // Alte Lagerwerte voruebergehend synchron halten
+  // Bis der Verkauf umgestellt ist
+  if (frucht === "wheat") {
+    wheat += daten.reward;
+  } else if (frucht === "potato") {
+    potatoes += daten.reward;
   } else if (frucht === "corn") {
-    corn += 10;
-  } else {
-    wheat += 10;
+    corn += daten.reward;
   }
 
   updateHUD();
