@@ -1,6 +1,8 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 import { fruchtDaten } from "./fruechte.js";
+import { ausbauDaten } from "./ausbau.js";
+import { initShop } from "./shop.js";
 import {
   lager,
   einlagern,
@@ -210,11 +212,11 @@ verkaufLoader.load(
     const scaledBounds = new THREE.Box3().setFromObject(stand);
     const center = scaledBounds.getCenter(new THREE.Vector3());
 
-    stand.position.set(
-      5 - center.x,
-      -scaledBounds.min.y,
-      5 - center.z
-    );
+  stand.position.set(
+  -3.5 - center.x,
+  -scaledBounds.min.y,
+  19 - center.z
+);
 
     scene.add(stand);
 
@@ -809,9 +811,18 @@ window.sell = function() {
 };
 
 // Weitere Schaltflächen
+// Kaufmenue oeffnen
 window.build = function() {
-  message.textContent = "Neue Gebäude kommen bald!";
+  document.getElementById("shopDialog").style.display = "flex";
 };
+
+// Kaufmenue schliessen
+document.getElementById("closeShop").addEventListener(
+  "click",
+  () => {
+    document.getElementById("shopDialog").style.display = "none";
+  }
+);
 
 window.resetView = function() {
   message.textContent = "Willkommen auf deinem Bauernhof!";
@@ -1732,3 +1743,5 @@ document.getElementById("cancelHarvestChoice").addEventListener(
     ausgewaehltesFeld = null;
   }
 );
+// Kaufmenue initialisieren
+initShop();

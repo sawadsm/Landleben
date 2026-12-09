@@ -253,3 +253,38 @@ button{flex:1;border:2px solid #b4a981;border-radius:20px;background:#fff7dc;col
 .fieldDialogBox button {
   -webkit-tap-highlight-color: transparent;
 }
+/* Kaufmenue wie die anderen Popups */
+#shopDialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.35);
+  align-items: center;
+  justify-content: center;
+}
+
+#shopDialog .fieldDialogBox {
+  width: min(340px, 88vw);
+  max-height: 80vh;
+  overflow-y: auto;
+  margin: 0;
+  flex: none;
+}
+
+#shopDialog .cropOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#shopDialog .cropOptions button {
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+}
+
+#closeShop {
+  width: 100%;
+  padding: 12px;
+  font-size: 14px;
+}

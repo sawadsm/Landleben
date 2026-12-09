@@ -15,7 +15,7 @@
 </div>
 <div id="message">Tippe auf ein Feld!</div>
 <div id="menu">
-  <button onclick="build()">🔨<br>Bauen</button>
+ <button onclick="build()">🛒<br>Kaufen</button>
   <button onclick="sell()">📦<br>Verkaufen</button>
   <button onclick="resetView()">🏡<br>Hof</button>
 </div>
@@ -101,6 +101,60 @@
 
     <button id="cancelHarvestChoice" type="button">
       Abbrechen
+    </button>
+  </div>
+</div>
+<!-- Kaufmenue -->
+<div id="shopDialog" style="display:none; position:fixed; inset:0; width:100%; height:100%; z-index:1000; align-items:center; justify-content:center; background:rgba(0,0,0,0.35);">
+  <div class="fieldDialogBox">
+    <h3>🛒 Kaufen</h3>
+
+    <div class="cropOptions">
+      <button type="button" data-shop="field">🌾 Acker</button>
+      <button type="button" data-shop="farm">🏡 Hof</button>
+      <button type="button" data-shop="storage">📦 Lager</button>
+      <button type="button" data-shop="tractor">🚜 Traktor</button>
+      <button type="button" data-shop="chicken">🐔 Hühnerstall</button>
+      <button type="button" data-shop="cow">🐄 Kuhstall</button>
+    </div>
+
+    <!-- Traktor-Untermenue -->
+<div id="tractorShop" style="display:none;">
+
+  <h3>🚜 Traktor verbessern</h3>
+
+  <p id="tractorCurrentLevel">Aktuelle Stufe: 1</p>
+
+  <p id="tractorCurrentStats">
+    Geschwindigkeit: 10 | Arbeitsbreite: 1
+  </p>
+
+  <hr>
+
+  <p id="tractorNextLevel">
+    Nächste Stufe: 2
+  </p>
+
+  <p id="tractorNextStats">
+    Geschwindigkeit: 12 | Arbeitsbreite: 2
+  </p>
+
+  <p id="tractorUpgradePrice">
+    Preis: 2.000 🪙
+  </p>
+
+  <button id="buyTractorUpgrade" type="button">
+    ⬆️ Verbessern
+  </button>
+
+  <button id="backToShop" type="button">
+    ← Zurück
+  </button>
+
+</div>
+
+    <button id="closeShop" type="button">
+      Schließen
     </button>
   </div>
 </div>
