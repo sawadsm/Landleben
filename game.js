@@ -556,7 +556,7 @@ createField(-1, 1);
 createField(4, 1);
 
 // Spielwerte
-let coins = 250;
+let coins = 250000000;
 let wheat = 0;
 let potatoes = 0;
 let corn = 0;
@@ -1744,4 +1744,21 @@ document.getElementById("cancelHarvestChoice").addEventListener(
   }
 );
 // Kaufmenue initialisieren
-initShop();
+// Kaufmenue mit Spielmuenzen verbinden
+initShop((preis) => {
+
+  if (coins < preis) {
+    message.textContent = "🪙 Nicht genug Münzen!";
+    return false;
+  }
+
+  // Kaufpreis abziehen
+  coins -= preis;
+
+  // Anzeige aktualisieren
+  updateHUD();
+
+  message.textContent = "🚜 Verbesserung gekauft!";
+
+  return true;
+});
