@@ -588,6 +588,9 @@ window.resetView = function() {
 
 // Kamerasteuerung fuer PC und Smartphone
 
+let ernteModus = false;
+let aktuellesErntefeld = null;
+
 const startPosition = camera.position.clone();
 const startTarget = new THREE.Vector3(0, 0, 0);
 
@@ -602,6 +605,19 @@ let lastPinchDistance = 0;
 let moved = false;
 
 function updateCamera() {
+
+  // Erntemodus nur abfragen, wenn bereits initialisiert
+  if (
+    typeof ernteModus !== "undefined" &&
+    ernteModus
+  ) {
+    cameraTarget.set(
+      ernteBereich.position.x,
+      0,
+      ernteBereich.position.z
+    );
+  }
+
   camera.position.copy(startPosition).add(cameraTarget);
   camera.lookAt(cameraTarget);
   resize();
@@ -871,6 +887,35 @@ const obstacles = [
 
 function canDriveTo(x, z) {
 
+  // =====================================
+  // GROSSER ERNTEMODUS
+  // =====================================
+
+  if (ernteModus) {
+
+    const feldX = ernteBereich.position.x;
+    const feldZ = ernteBereich.position.z;
+
+    // Bewegungsbereich um das 20x20-Feld
+    // Mit etwas Platz zum Wenden
+    const grenze = 12;
+
+    if (
+      x < feldX - grenze ||
+      x > feldX + grenze ||
+      z < feldZ - grenze ||
+      z > feldZ + grenze
+    ) {
+      return false;
+    }
+
+    return true;
+  }
+
+  // =====================================
+  // NORMALER BAUERNHOF
+  // =====================================
+
   // Grundstücksgrenzen
   if (x < -18 || x > 18 || z < -18 || z > 18) {
     return false;
@@ -892,8 +937,10 @@ function canDriveTo(x, z) {
   return true;
 }
 
-// Fahrbewegung
-// Traktorsteuerung mit direkter Fahrtrichtung
+// ========================================
+// TRAKTORSTEUERUNG
+// ========================================
+
 function updateTractor(delta) {
 
   if (!traktorAktiv || !spielTraktor) return;
@@ -906,30 +953,29 @@ function updateTractor(delta) {
     1
   );
 
-  // Joystick losgelassen
   if (strength < 0.1) return;
 
   // Fahrtrichtung relativ zur Kamera
-  const right = new THREE.Vector3();
-  camera.getWorldDirection(right);
+  const forward = new THREE.Vector3();
 
-  right.y = 0;
-  right.normalize();
+  camera.getWorldDirection(forward);
+
+  forward.y = 0;
+  forward.normalize();
 
   const cameraRight = new THREE.Vector3(
-    -right.z,
+    -forward.z,
     0,
-    right.x
+    forward.x
   );
 
-  // Gewuenschte Richtung
   const direction = new THREE.Vector3();
 
   direction.addScaledVector(cameraRight, inputX);
-  direction.addScaledVector(right, inputY);
+  direction.addScaledVector(forward, inputY);
   direction.normalize();
 
-  // Traktor automatisch ausrichten
+  // Automatisch in Fahrtrichtung drehen
   const targetHeading = Math.atan2(
     direction.x,
     direction.z
@@ -942,7 +988,6 @@ function updateTractor(delta) {
     Math.cos(angleDifference)
   );
 
-  // Weiche Drehbewegung
   const turnAmount = Math.min(
     Math.abs(angleDifference),
     tractorTurnSpeed * delta * 2
@@ -953,7 +998,7 @@ function updateTractor(delta) {
 
   spielTraktor.rotation.y = tractorHeading;
 
-  // Erst fahren, wenn der Traktor richtig ausgerichtet ist
+  // Erst fahren, wenn die Richtung stimmt
   if (Math.abs(angleDifference) > 0.35) return;
 
   const distance = tractorSpeed * strength * delta;
@@ -966,7 +1011,7 @@ function updateTractor(delta) {
     spielTraktor.position.z +
     Math.cos(tractorHeading) * distance;
 
-  // Bestehende Kollisionspruefung
+  // Kollisionspruefung
   if (canDriveTo(nextX, nextZ)) {
     spielTraktor.position.x = nextX;
     spielTraktor.position.z = nextZ;
@@ -978,6 +1023,136 @@ function updateTractor(delta) {
 // ========================================
 
 let erkanntesFeld = null;
+
+// ========================================
+// GROSSES ERNTEFELD
+// ========================================
+
+const ernteBereich = new THREE.Group();
+
+// Grosses Feld mit 20 x 20 Einheiten
+const ernteBoden = new THREE.Mesh(
+  new THREE.BoxGeometry(20, 0.15, 20),
+  new THREE.MeshStandardMaterial({
+    color: 0x70452b,
+    roughness: 1
+  })
+);
+
+ernteBereich.add(ernteBoden);
+
+// Weizenpflanzen
+const erntePflanzen = [];
+
+const ernteHalmMaterial = new THREE.MeshStandardMaterial({
+  color: 0x769b38
+});
+
+const ernteAehrenMaterial = new THREE.MeshStandardMaterial({
+  color: 0xe8bb45
+});
+
+// 225 Pflanzen
+for (let x = 0; x < 15; x++) {
+  for (let z = 0; z < 15; z++) {
+
+    const pflanze = new THREE.Group();
+
+    const halm = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.05, 1, 5),
+      ernteHalmMaterial
+    );
+
+    halm.position.y = 0.5;
+    pflanze.add(halm);
+
+    for (let k = 0; k < 6; k++) {
+      const korn = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 6, 5),
+        ernteAehrenMaterial
+      );
+
+      korn.position.set(
+        k % 2 === 0 ? -0.07 : 0.07,
+        0.85 + k * 0.09,
+        0
+      );
+
+      pflanze.add(korn);
+    }
+
+    pflanze.position.set(
+      -9 + x * 1.25,
+      0.1,
+      -9 + z * 1.25
+    );
+
+    ernteBereich.add(pflanze);
+    erntePflanzen.push(pflanze);
+  }
+}
+
+// Separater Bereich ausserhalb des Bauernhofs
+ernteBereich.position.set(60, 0, 0);
+
+// Zunaechst unsichtbar
+ernteBereich.visible = false;
+
+scene.add(ernteBereich);
+
+// ========================================
+// GROSSE ERNTEANSICHT
+// ========================================
+
+
+let gespeicherteKameraPosition = null;
+let gespeichertesKameraZiel = null;
+let gespeicherterZoom = null;
+
+function starteErnteAnsicht(field) {
+
+  if (!field || !spielTraktor) return;
+
+  ernteModus = true;
+  document.getElementById("cancelHarvestMode").style.display = "block";
+  aktuellesErntefeld = field;
+
+  // Bisherige Kamera sichern
+  gespeicherteKameraPosition = camera.position.clone();
+  gespeichertesKameraZiel = cameraTarget.clone();
+  gespeicherterZoom = zoomSize;
+
+  // Grosses Erntefeld sichtbar machen
+  ernteBereich.visible = true;
+
+  // Traktorposition sichern
+  spielTraktor.userData.altePosition =
+    spielTraktor.position.clone();
+
+  // Traktor an den Rand des grossen Feldes setzen
+  const feldX = ernteBereich.position.x;
+  const feldZ = ernteBereich.position.z;
+
+  spielTraktor.position.set(
+    feldX,
+    spielTraktor.position.y,
+    feldZ + 12
+  );
+
+  // Kamera auf das grosse Feld richten
+  cameraTarget.set(
+    feldX,
+    0,
+    feldZ
+  );
+
+  zoomSize = 14;
+
+  updateCamera();
+
+  message.textContent =
+    "🌾 Erntemodus: Fahre über das grosse Feld!";
+}
 
 // ========================================
 // FELDERKENNUNG UND ERNTEFRAGE
@@ -1057,8 +1232,8 @@ document.getElementById("confirmHarvest").addEventListener(
 
     ernteVorbereitung = true;
 
-    message.textContent =
-      "🌾 Erntemodus wird vorbereitet!";
+// Grosse Ernteansicht starten
+starteErnteAnsicht(erkanntesFeld);
 
     // Hier folgt die grosse Feldansicht
   }
@@ -1075,4 +1250,64 @@ document.getElementById("cancelHarvest").addEventListener(
 
     message.textContent = "Du kannst weiterfahren.";
   }
+);
+
+// ========================================
+// ERNTEMODUS ABBRECHEN
+// ========================================
+
+const abbrechenButton =
+  document.getElementById("cancelHarvestMode");
+
+function beendeErnteModus() {
+
+  if (!ernteModus) return;
+
+  // Traktor stoppen
+  joystickInput.x = 0;
+  joystickInput.y = 0;
+
+  document.getElementById("joystickKnob").style.transform =
+    "translate(0px, 0px)";
+
+  // Traktor an urspruengliche Position zuruecksetzen
+  if (spielTraktor && spielTraktor.userData.altePosition) {
+    spielTraktor.position.copy(
+      spielTraktor.userData.altePosition
+    );
+  }
+
+  // Grosses Feld ausblenden
+  ernteBereich.visible = false;
+
+  // Erntemodus beenden
+  ernteModus = false;
+  ernteVorbereitung = false;
+
+  // Erneute Frage am selben Feld verhindern
+  feldAbgelehnt = aktuellesErntefeld;
+  erkanntesFeld = aktuellesErntefeld;
+  aktuellesErntefeld = null;
+
+  // Kamera wiederherstellen
+  if (gespeichertesKameraZiel) {
+    cameraTarget.copy(gespeichertesKameraZiel);
+  }
+
+  if (gespeicherterZoom !== null) {
+    zoomSize = gespeicherterZoom;
+  }
+
+  updateCamera();
+
+  // Joystick weiterhin sichtbar lassen
+  abbrechenButton.style.display = "none";
+
+  message.textContent =
+    "Ernte abgebrochen. Du kannst weiterfahren.";
+}
+
+abbrechenButton.addEventListener(
+  "click",
+  beendeErnteModus
 );

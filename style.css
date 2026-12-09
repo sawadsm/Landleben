@@ -104,3 +104,18 @@ button{flex:1;border:2px solid #b4a981;border-radius:20px;background:#fff7dc;col
   padding: 12px;
   font-size: 15px;
 }
+#cancelHarvestMode {
+  position: fixed;
+  top: 85px;
+  right: 20px;
+  z-index: 40;
+  width: auto;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  background: #fff7dc;
+  color: #254c34;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
