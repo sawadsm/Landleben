@@ -1,6 +1,42 @@
 // Zentrale Ausbauverwaltung fuer Landleben
 
 export const ausbauDaten = {
+  hof: {
+  name: "Hof",
+  maxStufe: 3,
+
+  stufen: {
+    1: {
+      preis: 0,
+      voraussetzungen: {}
+    },
+
+    2: {
+      preis: 3000,
+      voraussetzungen: {
+        wheat: 10,
+        potato: 10,
+        corn: 10,
+        egg: 10
+      }
+    },
+
+    3: {
+      preis: 8000,
+      voraussetzungen: {
+        wheat: 30,
+        potato: 30,
+        corn: 30,
+        egg: 30,
+        fruit: 30,
+        huehnerstallStufe: 2,
+        obstgartenStufe: 1
+      }
+    }
+  }
+},
+
+
   traktor: {
     name: "Traktor",
     maxStufe: 3,
@@ -11,7 +47,7 @@ export const ausbauDaten = {
         modell: "grafik/fahrzeuge/vintage-farm-tractor.glb",
         groesse: 2.5,
         geschwindigkeit: 10,
-        arbeitsbreite: 1
+        arbeitsbreite: 1.5
       },
 
       2: {
@@ -19,7 +55,7 @@ export const ausbauDaten = {
         modell: "grafik/fahrzeuge/red-farm-tractor.glb",
         groesse: 3.2,
         geschwindigkeit: 12,
-        arbeitsbreite: 2
+        arbeitsbreite: 2.5
       },
 
       3: {
@@ -27,8 +63,92 @@ export const ausbauDaten = {
         modell: "grafik/fahrzeuge/green-farm-tractor (1).glb",
         groesse: 4.0,
         geschwindigkeit: 14,
-        arbeitsbreite: 3
+        arbeitsbreite: 3.5
       }
     }
   }
 };
+// ========================================
+// HOFSTUFE VERWALTEN
+// ========================================
+
+let aktuelleHofstufe = 1;
+
+// Aktuelle Hofstufe abfragen
+export function getHofstufe() {
+  return aktuelleHofstufe;
+}
+
+// Hofstufe nach erfolgreichem Ausbau setzen
+export function setHofstufe(stufe) {
+
+  if (
+    !Number.isInteger(stufe) ||
+    stufe < 1 ||
+    stufe > ausbauDaten.hof.maxStufe
+  ) {
+    return false;
+  }
+
+  aktuelleHofstufe = stufe;
+  return true;
+}
+// ========================================
+// GEBAEUDESTUFEN VERWALTEN
+// ========================================
+
+const gebaeudeStufen = {
+  huehnerstall: 1,
+  obstgarten: 0,
+  lager: 1,
+  kuhstall: 0,
+  acker: 1
+};
+
+// Aktuelle Gebaeudestufe abfragen
+export function getGebaeudeStufe(name) {
+  return gebaeudeStufen[name] ?? 0;
+}
+
+// Gebaeudestufe nach Ausbau setzen
+export function setGebaeudeStufe(name, stufe) {
+
+  if (!Object.hasOwn(gebaeudeStufen, name)) {
+    return false;
+  }
+
+  if (
+    !Number.isInteger(stufe) ||
+    stufe < 0 ||
+    stufe > 3
+  ) {
+    return false;
+  }
+
+  gebaeudeStufen[name] = stufe;
+  return true;
+}
+
+// Alle Gebaeudestufen fuer den Spielstand
+export function alleGebaeudeStufen() {
+  return { ...gebaeudeStufen };
+}
+
+// Gespeicherte Gebaeudestufen wiederherstellen
+export function gebaeudeStufenLaden(daten) {
+
+  if (!daten || typeof daten !== "object") return;
+
+  for (const name of Object.keys(gebaeudeStufen)) {
+
+    const stufe = daten[name];
+
+    if (
+      Number.isInteger(stufe) &&
+      stufe >= 0 &&
+      stufe <= 3
+    ) {
+      gebaeudeStufen[name] = stufe;
+    }
+  }
+}

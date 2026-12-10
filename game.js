@@ -1,9 +1,27 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 import { fruchtDaten } from "./fruechte.js";
-import { ausbauDaten } from "./ausbau.js";
+import {
+  ausbauDaten,
+  getHofstufe,
+  setHofstufe,
+  alleGebaeudeStufen,
+  gebaeudeStufenLaden
+} from "./ausbau.js";
 import { initShop, getTraktorStufe } from "./shop.js";
 import { hindernisHinzufuegen, hindernisEntfernen, positionIstFrei } from "./kollision.js";
+import { initEinstellungen } from "./einstellungen.js";
+import { bauzonen } from "./bauplaetze.js";
+import {
+  erfolgHinzufuegen,
+  erfolgAnzahl,
+  alleErfolge,
+  erfolgeLaden
+} from "./erfolge.js";
+import {
+  spielstandSpeichern,
+  spielstandLaden
+} from "./spielstand.js";
 import {
   lager,
   einlagern,
@@ -11,6 +29,13 @@ import {
   entnehmen,
   alleBestaende
 } from "./lager.js";
+import {
+  initFortschrittsAnzeige,
+  zeigeFortschritt,
+  aktualisiereGebaeudeBalken,
+  registriereGebaeudeFortschritt
+} from "./fortschritt.js";
+
 
 // Spielwelt
 const scene = new THREE.Scene();
@@ -57,6 +82,46 @@ function roof(x, z, width, depth, height) {
   mesh.position.set(x, height, z);
   scene.add(mesh);
 }
+
+// ========================================
+// BAUZONEN-VORSCHAU
+// ========================================
+
+const bauzonenVorschau = new THREE.Group();
+
+// Einheitliche Farbe fuer alle Bauzonen
+const bauzonenFarbe = 0x4f8f45;
+
+for (const [name, zone] of Object.entries(bauzonen)) {
+
+  const material = new THREE.MeshBasicMaterial({
+color: bauzonenFarbe,
+transparent: true,
+opacity: 0.10,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  const flaeche = new THREE.Mesh(
+    new THREE.PlaneGeometry(
+      zone.groesse.breite,
+      zone.groesse.tiefe
+    ),
+    material
+  );
+
+  flaeche.rotation.x = -Math.PI / 2;
+
+  flaeche.position.set(
+    zone.position.x,
+    0.035,
+    zone.position.z
+  );
+
+  bauzonenVorschau.add(flaeche);
+}
+
+scene.add(bauzonenVorschau);
 
 // Landschaft
 box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
@@ -144,6 +209,8 @@ hausLoader.load(
     );
 
     scene.add(haus);
+    // Bauernhaus fuer Fortschrittsanzeigen merken
+window.testBauernhaus = haus;
 hindernisHinzufuegen("bauernhaus", haus, 0.3);
     console.log("Bauernhaus erfolgreich geladen!");
   },
@@ -686,7 +753,106 @@ function updateHUD() {
 
   document.getElementById("corn").textContent =
     bestand("corn");
+    // Weitere Hofprodukte
+document.getElementById("eggs").textContent =
+  bestand("egg");
+
+document.getElementById("milk").textContent =
+  bestand("milk");
+
+document.getElementById("fruit").textContent =
+  bestand("fruit");
 }
+
+// ========================================
+// SPIELSTAND SPEICHERN
+// ========================================
+
+function speichereSpiel() {
+
+const daten = {
+  coins: coins,
+  lager: alleBestaende(),
+  erfolge: alleErfolge(),
+  hofstufe: getHofstufe(),
+  gebaeudeStufen: alleGebaeudeStufen()
+};
+
+  spielstandSpeichern(daten);
+}
+// ========================================
+// SPIELSTAND AUTOMATISCH LADEN
+// ========================================
+
+function ladeSpiel() {
+
+  const daten = spielstandLaden();
+
+  if (!daten) {
+    console.log("Neues Spiel gestartet");
+    updateHUD();
+    return;
+  }
+
+  // Muenzen wiederherstellen
+  if (
+    typeof daten.coins === "number" &&
+    Number.isFinite(daten.coins) &&
+    daten.coins >= 0
+  ) {
+    coins = daten.coins;
+  }
+
+  // Lagerbestaende wiederherstellen
+  if (daten.lager && typeof daten.lager === "object") {
+
+    // Aktuelle Bestaende zuerst leeren
+    for (const produkt of Object.keys(alleBestaende())) {
+      const menge = bestand(produkt);
+
+      if (menge > 0) {
+        entnehmen(produkt, menge);
+      }
+    }
+
+    // Gespeicherte Produkte einlagern
+    for (const [produkt, menge] of Object.entries(daten.lager)) {
+
+      if (
+        typeof menge === "number" &&
+        Number.isFinite(menge) &&
+        menge > 0
+      ) {
+        einlagern(produkt, menge);
+      }
+    }
+  }
+// Gespeicherte Erfolge wiederherstellen
+if (daten.erfolge) {
+  erfolgeLaden(daten.erfolge);
+}
+
+// Hofstufe wiederherstellen
+if (Number.isInteger(daten.hofstufe)) {
+  setHofstufe(daten.hofstufe);
+}
+
+// Gebaeudestufen wiederherstellen
+if (daten.gebaeudeStufen) {
+  gebaeudeStufenLaden(daten.gebaeudeStufen);
+}
+
+  updateHUD();
+  console.log("Spielstand erfolgreich geladen!");
+}
+
+// Beim Spielstart gespeicherte Daten laden
+ladeSpiel();
+
+// Spielstand alle 10 Sekunden sichern
+setInterval(() => {
+  speichereSpiel();
+}, 10000);
 
 // ========================================
 // FELDER ANTIPPEN UND FRUCHT AUSWAEHLEN
@@ -1139,6 +1305,8 @@ renderer.setAnimationLoop(() => {
 
   // Spielwelt darstellen
   renderer.render(scene, camera);
+  // Fortschrittsbalken ueber Gebaeuden aktualisieren
+aktualisiereGebaeudeBalken(camera);
 
 });
 
@@ -1220,7 +1388,11 @@ const tractorClock = new THREE.Clock();
 
 let tractorHeading = 0;
 
-const tractorSpeed = 12;
+// Geschwindigkeit der gekauften Traktorstufe
+function getTractorSpeed() {
+  const stufe = getTraktorStufe();
+  return ausbauDaten.traktor.stufen[stufe].geschwindigkeit;
+}
 const tractorTurnSpeed = 1.8;
 
 // Hindernisse auf dem Bauernhof
@@ -1332,7 +1504,7 @@ function updateTractor(delta) {
   // Erst fahren, wenn die Richtung stimmt
   if (Math.abs(angleDifference) > 0.35) return;
 
-  const distance = tractorSpeed * strength * delta;
+const distance = getTractorSpeed() * strength * delta;
 
   const nextX =
     spielTraktor.position.x +
@@ -1618,9 +1790,14 @@ function ernteWeizen() {
     );
 
     // Pflanze beim Ueberfahren ernten
-    if (abstand < 3.0) {
-      pflanze.visible = false;
-    }
+// Arbeitsbreite aus der aktuellen Traktorstufe
+const stufe = getTraktorStufe();
+const arbeitsbreite =
+  ausbauDaten.traktor.stufen[stufe].arbeitsbreite;
+
+if (abstand < arbeitsbreite) {
+  pflanze.visible = false;
+}
   }
   // Erntefortschritt berechnen
 const gesamt = erntePflanzen.length;
@@ -1653,6 +1830,8 @@ const daten = fruchtDaten[frucht];
 
 if (daten) {
   einlagern(frucht, daten.reward);
+  // Erfolgreichen Erntevorgang zaehlen
+erfolgHinzufuegen(frucht);
   updateHUD();
 }
 
@@ -1782,6 +1961,8 @@ function gutschriftErnte(field) {
 
   // Neues universelles Lager
   einlagern(frucht, daten.reward);
+  // Erfolgreichen Erntevorgang zaehlen
+erfolgHinzufuegen(frucht);
 
   // Alte Lagerwerte voruebergehend synchron halten
   // Bis der Verkauf umgestellt ist
@@ -1851,4 +2032,46 @@ const neueStufe = getTraktorStufe() + 1;
 
 ladeTraktorModell(neueStufe);
   return true;
-});
+}, () => coins);
+
+// Einstellungsmenue aktivieren
+initEinstellungen();
+// Einheitliche Fortschrittsanzeige aktivieren
+initFortschrittsAnzeige();
+
+// Fortschrittsbalken testen
+window.testFortschritt = function() {
+
+  const start = Date.now();
+  const ende = start + 10000;
+
+  zeigeFortschritt(
+    "🏗️ Test: Hof wird verbessert ...",
+    start,
+    ende
+  );
+};
+// Test: Fortschrittsbalken ueber dem Bauernhaus
+window.testGebaeudeFortschritt = function() {
+
+  if (!window.testBauernhaus) {
+    console.log("Bauernhaus noch nicht geladen!");
+    return;
+  }
+
+  const start = Date.now();
+  const ende = start + 15000;
+
+  registriereGebaeudeFortschritt(
+    "hof-test",
+    window.testBauernhaus,
+    start,
+    ende
+  );
+
+  zeigeFortschritt(
+    "🏗️ Hof wird verbessert ...",
+    start,
+    ende
+  );
+};

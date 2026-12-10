@@ -12,6 +12,12 @@
   <span>🌾 <b id="wheat">0</b></span>
   <span>🥔 <b id="potatoes">0</b></span>
   <span>🌽 <b id="corn">0</b></span>
+  <span>🥚 <b id="eggs">0</b></span>
+<span>🥛 <b id="milk">0</b></span>
+<span>🍎 <b id="fruit">0</b></span>
+
+  <button id="settingsButton" type="button"
+    aria-label="Einstellungen öffnen">⚙️</button>
 </div>
 <div id="message">Tippe auf ein Feld!</div>
 <div id="menu">
@@ -118,6 +124,29 @@
       <button type="button" data-shop="cow">🐄 Kuhstall</button>
     </div>
 
+    <!-- Hof-Untermenue -->
+<div id="farmShop" style="display:none;">
+
+  <h3>🏡 Hof verbessern</h3>
+
+  <p id="farmCurrentLevel">
+    Aktuelle Hofstufe: 1
+  </p>
+
+  <div id="farmRequirements">
+    <!-- Voraussetzungen werden automatisch eingefuegt -->
+  </div>
+
+  <button id="buyFarmUpgrade" type="button" disabled>
+    🔒 Hof verbessern
+  </button>
+
+  <button id="backFromFarm" type="button">
+    ← Zurück
+  </button>
+
+</div>
+
     <!-- Traktor-Untermenue -->
 <div id="tractorShop" style="display:none;">
 
@@ -152,6 +181,59 @@
     </button>
   </div>
 </div>
+
+
+<!-- Einstellungsfenster -->
+<div id="settingsDialog" style="display:none;">
+  <div class="fieldDialogBox">
+    <h3>⚙️ Einstellungen</h3>
+
+    <button id="newGameButton" type="button">
+      🔄 Neues Spiel starten
+    </button>
+
+    <button id="closeSettings" type="button">
+      Schließen
+    </button>
+  </div>
+</div>
+
+<!-- Sicherheitsabfrage -->
+<div id="resetConfirmDialog" style="display:none;">
+  <div class="fieldDialogBox">
+    <h3>⚠️ Wirklich neu starten?</h3>
+
+    <p>Dein bisheriger Spielstand wird gelöscht.</p>
+
+    <button id="confirmNewGame" type="button">
+      Ja, neues Spiel starten
+    </button>
+
+    <button id="cancelNewGame" type="button">
+      Abbrechen
+    </button>
+  </div>
+</div>
+<!-- Einheitlicher Fortschrittsbalken -->
+<div id="globalProgress" style="display:none;">
+  <div class="fieldDialogBox">
+
+    <h3 id="globalProgressTitle">
+      🏗️ Vorgang läuft ...
+    </h3>
+
+    <div class="globalProgressTrack">
+      <div id="globalProgressFill"></div>
+    </div>
+
+    <button id="closeGlobalProgress" type="button">
+      Schließen
+    </button>
+
+  </div>
+</div>
+<!-- Fortschrittsanzeigen ueber Gebaeuden -->
+<div id="buildingProgressLayer"></div>
 
 <script type="module" src="game.js"></script>
 </body>
