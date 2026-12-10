@@ -2,7 +2,8 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.m
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 import { fruchtDaten } from "./fruechte.js";
 import { ausbauDaten } from "./ausbau.js";
-import { initShop } from "./shop.js";
+import { initShop, getTraktorStufe } from "./shop.js";
+import { hindernisHinzufuegen, hindernisEntfernen, positionIstFrei } from "./kollision.js";
 import {
   lager,
   einlagern,
@@ -143,7 +144,7 @@ hausLoader.load(
     );
 
     scene.add(haus);
-
+hindernisHinzufuegen("bauernhaus", haus, 0.3);
     console.log("Bauernhaus erfolgreich geladen!");
   },
 
@@ -181,7 +182,7 @@ stallLoader.load(
     );
 
     scene.add(stall);
-
+hindernisHinzufuegen("huehnerstall", stall, 0.3);
     console.log("Huehnerstall erfolgreich geladen!");
   },
 
@@ -219,7 +220,8 @@ verkaufLoader.load(
 );
 
     scene.add(stand);
-
+// Verkaufsstand automatisch als Hindernis registrieren
+hindernisHinzufuegen("verkaufsstand", stand, 0.3);
     console.log("Verkaufsstand erfolgreich geladen!");
   },
 
@@ -231,44 +233,119 @@ verkaufLoader.load(
 );
 
 let spielTraktor = null;
-// Echtes 3D-Traktormodell laden
-const loader = new GLTFLoader();
+/// ========================================
+// TRAKTORMODELLE LADEN UND WECHSELN
+// ========================================
 
-loader.load(
-  "grafik/fahrzeuge/low-poly-traktor.glb",
+const traktorLoader = new GLTFLoader();
 
-  function (gltf) {
-    const traktor = gltf.scene;
+let traktorLadeNummer = 0;
 
-    // Modell auf passende Größe bringen
-    const bounds = new THREE.Box3().setFromObject(traktor);
-    const size = bounds.getSize(new THREE.Vector3());
+function ladeTraktorModell(stufe) {
 
-    traktor.scale.setScalar(2.5 / Math.max(size.x, size.y, size.z));
+  const daten = ausbauDaten.traktor.stufen[stufe];
 
-    // Modell mittig auf dem Feldweg platzieren
-    const scaledBounds = new THREE.Box3().setFromObject(traktor);
-    const center = scaledBounds.getCenter(new THREE.Vector3());
-
-    traktor.position.set(
-      -7 - center.x,
-      -scaledBounds.min.y,
-      3 - center.z
-    );
-
- scene.add(traktor);
-
-spielTraktor = traktor;
-
-console.log("Traktor erfolgreich geladen!");
-  },
-
-  undefined,
-
-  function (error) {
-    console.error("Traktor konnte nicht geladen werden:", error);
+  if (!daten || !daten.modell) {
+    console.error("Traktormodell fehlt fuer Stufe:", stufe);
+    return;
   }
-);
+
+  const ladeNummer = ++traktorLadeNummer;
+
+  traktorLoader.load(
+    daten.modell,
+
+    function (gltf) {
+
+      // Veraltete Ladevorgaenge ignorieren
+      if (ladeNummer !== traktorLadeNummer) return;
+
+      const neuerTraktor = gltf.scene;
+
+      // Modellgroesse anpassen
+      const bounds = new THREE.Box3().setFromObject(neuerTraktor);
+      const size = bounds.getSize(new THREE.Vector3());
+
+      const laengsteSeite = Math.max(
+        size.x,
+        size.y,
+        size.z
+      );
+
+      if (laengsteSeite <= 0) {
+        console.error("Ungueltige Traktorgroesse");
+        return;
+      }
+
+      // Groesse der jeweiligen Ausbaustufe
+      const zielGroesse = daten.groesse;
+
+      neuerTraktor.scale.setScalar(
+        zielGroesse / laengsteSeite
+      );
+
+      // Mittelpunkt und Bodenhoehe bestimmen
+      const neueBounds =
+        new THREE.Box3().setFromObject(neuerTraktor);
+
+      const neuerMittelpunkt =
+        neueBounds.getCenter(new THREE.Vector3());
+
+      let zielX = -7;
+      let zielZ = 3;
+      let zielRotation = 0;
+
+      // Position und Fahrtrichtung uebernehmen
+      if (spielTraktor) {
+
+        const alteBounds =
+          new THREE.Box3().setFromObject(spielTraktor);
+
+        const alterMittelpunkt =
+          alteBounds.getCenter(new THREE.Vector3());
+
+        zielX = alterMittelpunkt.x;
+        zielZ = alterMittelpunkt.z;
+        zielRotation = spielTraktor.rotation.y;
+      }
+
+      neuerTraktor.position.set(
+        zielX - neuerMittelpunkt.x,
+        -neueBounds.min.y,
+        zielZ - neuerMittelpunkt.z
+      );
+
+      neuerTraktor.rotation.y = zielRotation;
+
+      // Neues Modell zuerst hinzufuegen
+      scene.add(neuerTraktor);
+
+      // Altes Modell entfernen
+      if (spielTraktor) {
+        scene.remove(spielTraktor);
+      }
+
+      spielTraktor = neuerTraktor;
+
+      console.log(
+        "Traktormodell geladen, Stufe:",
+        stufe
+      );
+    },
+
+    undefined,
+
+    function (error) {
+      console.error(
+        "Traktormodell konnte nicht geladen werden:",
+        error
+      );
+    }
+  );
+}
+
+// Beim Spielstart Stufe 1 laden
+ladeTraktorModell(1);
 
 // Sichtbare Ackerfurchen
 function createFurrows(x, z) {
@@ -322,6 +399,12 @@ function ladeBaeume(datei, positionen, hoehe) {
         baum.rotation.y = index * 1.2;
 
         scene.add(baum);
+        // Baumstamm als Hindernis registrieren
+hindernisHinzufuegen(
+  "baum-" + datei + "-" + index,
+  baum,
+  0.2
+);
       });
 
       console.log("Baeume erfolgreich geladen:", datei);
@@ -562,6 +645,35 @@ let potatoes = 0;
 let corn = 0;
 
 const message = document.getElementById("message");
+// Infofenster nach 5 Sekunden ausblenden
+let messageTimer = null;
+
+const messageObserver = new MutationObserver(() => {
+
+  // Bei jeder neuen Meldung wieder anzeigen
+  message.style.display = "block";
+
+  // Vorherigen Timer stoppen
+  clearTimeout(messageTimer);
+
+  // Nach 5 Sekunden ausblenden
+  messageTimer = setTimeout(() => {
+    message.style.display = "none";
+  }, 5000);
+
+});
+
+// Textaenderungen ueberwachen
+messageObserver.observe(message, {
+  childList: true,
+  characterData: true,
+  subtree: true
+});
+
+// Auch die Startmeldung ausblenden
+messageTimer = setTimeout(() => {
+  message.style.display = "none";
+}, 5000);
 
 function updateHUD() {
   document.getElementById("coins").textContent = coins;
@@ -1131,54 +1243,29 @@ const obstacles = [
 
 function canDriveTo(x, z) {
 
-  // =====================================
-  // GROSSER ERNTEMODUS
-  // =====================================
-
+  // Grosser Erntemodus
   if (ernteModus) {
 
     const feldX = ernteBereich.position.x;
     const feldZ = ernteBereich.position.z;
 
-    // Bewegungsbereich um das 20x20-Feld
-    // Mit etwas Platz zum Wenden
     const grenze = 12;
 
-    if (
-      x < feldX - grenze ||
-      x > feldX + grenze ||
-      z < feldZ - grenze ||
-      z > feldZ + grenze
-    ) {
-      return false;
-    }
-
-    return true;
+    return (
+      x >= feldX - grenze &&
+      x <= feldX + grenze &&
+      z >= feldZ - grenze &&
+      z <= feldZ + grenze
+    );
   }
 
-  // =====================================
-  // NORMALER BAUERNHOF
-  // =====================================
-
-  // Grundstücksgrenzen
+  // Grundstuecksgrenzen
   if (x < -18 || x > 18 || z < -18 || z > 18) {
     return false;
   }
 
-  // Kollisionen mit Gebäuden und Bäumen
-  for (const obstacle of obstacles) {
-
-    const distance = Math.hypot(
-      x - obstacle.x,
-      z - obstacle.z
-    );
-
-    if (distance < obstacle.radius) {
-      return false;
-    }
-  }
-
-  return true;
+  // Dynamische Kollision mit Gebaeuden und Baeumen
+  return positionIstFrei(x, z, 0.5);
 }
 
 // ========================================
@@ -1759,6 +1846,9 @@ initShop((preis) => {
   updateHUD();
 
   message.textContent = "🚜 Verbesserung gekauft!";
+// Naechste Traktorstufe laden
+const neueStufe = getTraktorStufe() + 1;
 
+ladeTraktorModell(neueStufe);
   return true;
 });

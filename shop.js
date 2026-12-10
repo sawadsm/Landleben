@@ -35,9 +35,15 @@ buyButton.addEventListener("click", () => {
   // Kauf nur bei erfolgreicher Bezahlung
   if (!kaufFunktion || !kaufFunktion(daten.preis)) return;
 
-  traktorStufe = naechsteStufe;
+traktorStufe = naechsteStufe;
 
-  aktualisiereTraktorAnzeige();
+// Kaufmenue vollstaendig schliessen
+zurueck();
+shopDialog.style.display = "none";
+
+// Erfolgsmeldung anzeigen
+document.getElementById("message").textContent =
+  `🚜 Traktor erfolgreich auf Stufe ${traktorStufe} verbessert!`;
 });
 
   // Kaufkategorien
