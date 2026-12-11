@@ -782,7 +782,7 @@ createField(-1, 1);
 createField(4, 1);
 
 // Spielwerte
-let coins = 250000000;
+let coins = 250;
 let wheat = 0;
 let potatoes = 0;
 let corn = 0;
