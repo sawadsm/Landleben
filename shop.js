@@ -3,7 +3,20 @@ import {
   getHofstufe,
   getGebaeudeStufe
 } from "./ausbau.js";
+
 import { erfolgAnzahl } from "./erfolge.js";
+
+import {
+  istBaustelleAktiv,
+  starteBaustelle,
+  getBaustelle,
+  beendeBaustelle
+} from "./baustellen.js";
+
+import {
+  vorgangsZeiten,
+  zeigeFortschritt
+} from "./fortschritt.js";
 
 // ========================================
 // LANDLEBEN - KAUFMENUE
@@ -14,6 +27,20 @@ let kaufFunktion = null;
 
 export function getTraktorStufe() {
   return traktorStufe;
+}
+// Traktorstufe nach abgeschlossenem Ausbau setzen
+export function setTraktorStufe(stufe) {
+
+  if (
+    !Number.isInteger(stufe) ||
+    stufe < 1 ||
+    stufe > ausbauDaten.traktor.maxStufe
+  ) {
+    return false;
+  }
+
+  traktorStufe = stufe;
+  return true;
 }
 
 export function initShop(kaufen, getCoins) {
@@ -31,6 +58,7 @@ export function initShop(kaufen, getCoins) {
   const backFromFarm = document.getElementById("backFromFarm");
 
   const buyButton = document.getElementById("buyTractorUpgrade");
+  const buyFarmButton = document.getElementById("buyFarmUpgrade");
 
   // Kaufkategorien
   const kategorien = {
@@ -50,6 +78,20 @@ export function initShop(kaufen, getCoins) {
 
     const traktor = ausbauDaten.traktor;
     const naechsteStufe = traktorStufe + 1;
+    // Pruefen, ob bereits ein Traktorausbau laeuft
+if (istBaustelleAktiv("traktor")) {
+
+  document.getElementById("tractorNextLevel").textContent =
+    "🚜 Traktor wird verbessert ...";
+
+  document.getElementById("tractorUpgradePrice").textContent =
+    "Ausbau läuft";
+
+  buyButton.textContent = "⏳ Bitte warten";
+  buyButton.disabled = true;
+
+  return;
+}
 
     document.getElementById("tractorCurrentLevel").textContent =
       `Aktuelle Stufe: ${traktorStufe} ⭐`;
@@ -73,11 +115,31 @@ export function initShop(kaufen, getCoins) {
     document.getElementById("tractorNextLevel").textContent =
       `Nächste Stufe: ${naechsteStufe} ⭐`;
 
-    document.getElementById("tractorUpgradePrice").textContent =
-      `Preis: ${naechste.preis.toLocaleString("de-DE")} 🪙`;
+// Muenzen wie beim Hof anzeigen
+const vorhandeneMuenzen = getCoins();
+const benoetigteMuenzen = naechste.preis;
 
-    buyButton.textContent = "⬆️ Verbessern";
-    buyButton.disabled = false;
+const preisAnzeige =
+  document.getElementById("tractorUpgradePrice");
+
+preisAnzeige.textContent = "🪙 Münzen: ";
+
+const zahlen = document.createElement("span");
+
+zahlen.textContent =
+  `${vorhandeneMuenzen.toLocaleString("de-DE")}/${benoetigteMuenzen.toLocaleString("de-DE")}`;
+
+zahlen.style.color =
+  vorhandeneMuenzen >= benoetigteMuenzen
+    ? "#222222"
+    : "#c62828";
+
+zahlen.style.fontWeight = "bold";
+
+preisAnzeige.appendChild(zahlen);
+
+buyButton.textContent = "⬆️ Verbessern";
+buyButton.disabled = vorhandeneMuenzen < benoetigteMuenzen;
   }
 
   // ========================================
@@ -250,13 +312,23 @@ for (const [schluessel, benoetigt] of Object.entries(
   // KAUFBUTTON
   // ========================================
 
-  // Die Kaufabwicklung wird erst im naechsten
-  // Schritt aktiviert.
-  kaufButton.disabled = true;
+  // ========================================
+// HOFKAUF FREIGEBEN
+// ========================================
 
-  kaufButton.textContent = alleErfuellt
-    ? "🏡 Hof verbessern"
-    : "🔒 Voraussetzungen fehlen";
+// Waehrend eines Ausbaus keinen zweiten Kauf erlauben
+if (istBaustelleAktiv("hof")) {
+  kaufButton.disabled = true;
+  kaufButton.textContent = "⏳ Hof wird verbessert ...";
+  return;
+}
+
+// Kauf nur bei erfuellten Voraussetzungen erlauben
+kaufButton.disabled = !alleErfuellt;
+
+kaufButton.textContent = alleErfuellt
+  ? `🏡 Hof verbessern (${daten.preis.toLocaleString("de-DE")} 🪙)`
+  : "🔒 Voraussetzungen fehlen";
 }
 
   // ========================================
@@ -308,29 +380,71 @@ for (const [schluessel, benoetigt] of Object.entries(
     closeShop.style.display = "block";
   }
 
-  // ========================================
-  // TRAKTOR KAUFEN
-  // ========================================
 
-  buyButton.addEventListener("click", () => {
+// ========================================
+// TRAKTORVERBESSERUNG STARTEN
+// ========================================
 
-    const naechsteStufe = traktorStufe + 1;
-    const traktor = ausbauDaten.traktor;
+// ========================================
+// TRAKTORVERBESSERUNG STARTEN
+// ========================================
 
-    if (naechsteStufe > traktor.maxStufe) return;
+buyButton.addEventListener("click", () => {
 
-    const daten = traktor.stufen[naechsteStufe];
+  const naechsteStufe = traktorStufe + 1;
+  const traktor = ausbauDaten.traktor;
 
-    if (!kaufFunktion || !kaufFunktion(daten.preis)) return;
+  // Maximale Stufe pruefen
+  if (naechsteStufe > traktor.maxStufe) return;
 
-    traktorStufe = naechsteStufe;
+  // Doppelten Ausbau verhindern
+  if (istBaustelleAktiv("traktor")) return;
 
-    zurueck();
-    shopDialog.style.display = "none";
+  const daten = traktor.stufen[naechsteStufe];
 
+  // Aktuelles Guthaben pruefen
+  if (!getCoins || getCoins() < daten.preis) {
     document.getElementById("message").textContent =
-      `🚜 Traktor erfolgreich auf Stufe ${traktorStufe} verbessert!`;
-  });
+      "🪙 Nicht genug Münzen!";
+    return;
+  }
+
+  // Baustelle starten
+  const gestartet = starteBaustelle(
+    "traktor",
+    vorgangsZeiten.traktorVerbessern
+  );
+
+  if (!gestartet) return;
+
+  // Kaufpreis sofort abbuchen
+  if (!kaufFunktion || !kaufFunktion(daten.preis, "tractor")) {
+    // Baustellenstart rueckgaengig machen
+    beendeBaustelle("traktor");
+    return;
+  }
+
+  // Baustelle und Muenzen gemeinsam speichern
+  window.dispatchEvent(
+    new Event("landlife:speichern")
+  );
+
+  const baustelle = getBaustelle("traktor");
+
+  // Kaufmenue schliessen
+  zurueck();
+  shopDialog.style.display = "none";
+
+  // Fortschrittsfenster anzeigen
+  zeigeFortschritt(
+    "🚜 Traktor wird verbessert ...",
+    baustelle.start,
+    baustelle.ende
+  );
+
+  document.getElementById("message").textContent =
+    "🚜 Traktorverbesserung gestartet!";
+});
 
   // ========================================
   // BUTTONS VERBINDEN
@@ -343,6 +457,87 @@ for (const [schluessel, benoetigt] of Object.entries(
     });
 
   });
+
+  // ========================================
+// HOFAUSBAU STARTEN
+// ========================================
+
+buyFarmButton.addEventListener("click", () => {
+
+  const hofStufe = getHofstufe();
+  const naechsteStufe = hofStufe + 1;
+  const hof = ausbauDaten.hof;
+
+  if (naechsteStufe > hof.maxStufe) return;
+  if (istBaustelleAktiv("hof")) return;
+
+  const daten = hof.stufen[naechsteStufe];
+
+  // Erntevoraussetzungen pruefen
+  const produkte = ["wheat", "potato", "corn", "egg", "fruit"];
+
+  for (const [produkt, benoetigt] of Object.entries(
+    daten.voraussetzungen
+  )) {
+    if (
+      produkte.includes(produkt) &&
+      erfolgAnzahl(produkt) < benoetigt
+    ) {
+      aktualisiereHofAnzeige();
+      return;
+    }
+  }
+
+  // Gebaeudevoraussetzungen pruefen
+  if (
+    daten.voraussetzungen.huehnerstallStufe &&
+    getGebaeudeStufe("huehnerstall") <
+      daten.voraussetzungen.huehnerstallStufe
+  ) return;
+
+  if (
+    daten.voraussetzungen.obstgartenStufe &&
+    getGebaeudeStufe("obstgarten") <
+      daten.voraussetzungen.obstgartenStufe
+  ) return;
+
+  // Guthaben pruefen
+  if (!getCoins || getCoins() < daten.preis) {
+    document.getElementById("message").textContent =
+      "🪙 Nicht genug Münzen!";
+    return;
+  }
+
+  // Baustelle starten
+  const gestartet = starteBaustelle(
+    "hof",
+    vorgangsZeiten.hofVerbessern
+  );
+
+  if (!gestartet) return;
+
+  // Kaufpreis sofort abbuchen
+  if (!kaufFunktion || !kaufFunktion(daten.preis, "farm")) {
+    beendeBaustelle("hof");
+    return;
+  }
+
+  // Spielstand sofort sichern
+  window.dispatchEvent(new Event("landlife:speichern"));
+
+  const baustelle = getBaustelle("hof");
+
+  // Kaufmenue schliessen
+  zurueck();
+  shopDialog.style.display = "none";
+
+  // Fortschrittsfenster anzeigen
+  zeigeFortschritt(
+    "🏗️ Hof wird verbessert ...",
+    baustelle.start,
+    baustelle.ende
+  );
+});
 
   backToShop.addEventListener("click", zurueck);
   backFromFarm.addEventListener("click", zurueck);

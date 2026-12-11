@@ -6,10 +6,21 @@ import {
   getHofstufe,
   setHofstufe,
   alleGebaeudeStufen,
-  gebaeudeStufenLaden
+  gebaeudeStufenLaden,
+  setGebaeudeStufe,
 } from "./ausbau.js";
-import { initShop, getTraktorStufe } from "./shop.js";
-import { hindernisHinzufuegen, hindernisEntfernen, positionIstFrei } from "./kollision.js";
+import {
+  initShop,
+  getTraktorStufe,
+  setTraktorStufe
+} from "./shop.js";
+import {
+  hindernisHinzufuegen,
+  hindernisEntfernen,
+  positionIstFrei,
+  sperrflaecheHinzufuegen,
+  sperrflaecheEntfernen
+} from "./kollision.js";
 import { initEinstellungen } from "./einstellungen.js";
 import { bauzonen } from "./bauplaetze.js";
 import {
@@ -35,6 +46,15 @@ import {
   aktualisiereGebaeudeBalken,
   registriereGebaeudeFortschritt
 } from "./fortschritt.js";
+import {
+  alleBaustellen,
+  baustellenLaden,
+  fertigeBaustellen,
+  beendeBaustelle,
+  getBaustelle,
+  zeigeBaustelle,
+  entferneBaustelleGrafik
+} from "./baustellen.js";
 
 
 // Spielwelt
@@ -182,45 +202,101 @@ weg.position.set(-6.3, 0, 8);
 scene.add(weg);
 
 // Echtes 3D-Bauernhaus laden
+// ========================================
+// BAUERNHAUS LADEN UND VERBESSERN
+// ========================================
+
+// Referenz auf das aktuelle Bauernhaus
+let spielBauernhaus = null;
 const hausLoader = new GLTFLoader();
 
-hausLoader.load(
-  "grafik/gebaeude/farmhouse-light.glb",
+let hausLadeNummer = 0;
 
-  function (gltf) {
-    const haus = gltf.scene;
+function ladeBauernhausModell(stufe) {
 
-    // Modell auf die gewünschte Größe skalieren
-    const bounds = new THREE.Box3().setFromObject(haus);
-    const size = bounds.getSize(new THREE.Vector3());
+  const daten = ausbauDaten.hof.stufen[stufe];
 
-    // Hausbreite auf ungefähr 4 Einheiten bringen
-    const scale = 8 / Math.max(size.x, size.z);
-    haus.scale.setScalar(scale);
-
-    // Modell auf dem Boden und an der alten Position platzieren
-    const scaledBounds = new THREE.Box3().setFromObject(haus);
-    const center = scaledBounds.getCenter(new THREE.Vector3());
-
-    haus.position.set(
-      -5 - center.x,
-      -scaledBounds.min.y,
-      -6 - center.z
-    );
-
-    scene.add(haus);
-    // Bauernhaus fuer Fortschrittsanzeigen merken
-window.testBauernhaus = haus;
-hindernisHinzufuegen("bauernhaus", haus, 0.3);
-    console.log("Bauernhaus erfolgreich geladen!");
-  },
-
-  undefined,
-
-  function (error) {
-    console.error("Bauernhaus konnte nicht geladen werden:", error);
+  if (!daten || !daten.modell) {
+    console.error("Hofmodell fehlt fuer Stufe:", stufe);
+    return;
   }
-);
+
+  const ladeNummer = ++hausLadeNummer;
+
+  hausLoader.load(
+    daten.modell,
+
+    function (gltf) {
+
+      if (ladeNummer !== hausLadeNummer) return;
+
+      const neuesHaus = gltf.scene;
+
+      // Modellgroesse anpassen
+      const bounds = new THREE.Box3().setFromObject(neuesHaus);
+      const size = bounds.getSize(new THREE.Vector3());
+
+      const laengsteSeite = Math.max(size.x, size.z);
+
+      if (laengsteSeite <= 0) return;
+
+      neuesHaus.scale.setScalar(
+        daten.groesse / laengsteSeite
+      );
+
+      // Neue Modellgrenzen bestimmen
+      const neueBounds =
+        new THREE.Box3().setFromObject(neuesHaus);
+
+      const center =
+        neueBounds.getCenter(new THREE.Vector3());
+
+      // Position aus der Ausbauverwaltung
+      neuesHaus.position.set(
+        daten.position.x - center.x,
+        -neueBounds.min.y,
+        daten.position.z - center.z
+      );
+
+      // Neues Modell einsetzen
+      scene.add(neuesHaus);
+
+      // Altes Modell entfernen
+      if (spielBauernhaus) {
+        scene.remove(spielBauernhaus);
+      }
+
+      spielBauernhaus = neuesHaus;
+
+      // Fortschrittsanzeige aktualisieren
+      window.testBauernhaus = neuesHaus;
+
+      // Kollisionsbereich aktualisieren
+      hindernisHinzufuegen(
+        "bauernhaus",
+        neuesHaus,
+        0.3
+      );
+
+      console.log(
+        "Bauernhaus geladen, Hofstufe:",
+        stufe
+      );
+    },
+
+    undefined,
+
+    function (error) {
+      console.error(
+        "Bauernhaus konnte nicht geladen werden:",
+        error
+      );
+    }
+  );
+}
+
+// Bauernhaus beim Spielstart laden
+
 
 // Echtes 3D-Huehnerstallmodell laden
 const stallLoader = new GLTFLoader();
@@ -412,7 +488,7 @@ function ladeTraktorModell(stufe) {
 }
 
 // Beim Spielstart Stufe 1 laden
-ladeTraktorModell(1);
+// Gespeicherte Traktorstufe verwenden
 
 // Sichtbare Ackerfurchen
 function createFurrows(x, z) {
@@ -768,6 +844,70 @@ document.getElementById("fruit").textContent =
 // SPIELSTAND SPEICHERN
 // ========================================
 
+// ========================================
+// FERTIGE BAUSTELLEN ABSCHLIESSEN
+// ========================================
+
+function pruefeFertigeBaustellen() {
+
+  for (const id of fertigeBaustellen()) {
+// Traktorausbau abschliessen
+if (id === "traktor") {
+
+  const naechsteStufe = getTraktorStufe() + 1;
+
+  if (setTraktorStufe(naechsteStufe)) {
+
+// Neues Modell nur im laufenden Spiel direkt laden
+// Beim Spielstart uebernimmt das der normale Traktorstart
+if (spielTraktor) {
+  ladeTraktorModell(naechsteStufe);
+}
+
+    console.log(
+      "Traktor auf Stufe",
+      naechsteStufe,
+      "verbessert"
+    );
+  }
+}
+    // Hofausbau abschliessen
+if (id === "hof") {
+  // Hofbauzone nach Fertigstellung wieder freigeben
+sperrflaecheEntfernen("hof-baustelle");
+
+  const naechsteStufe = getHofstufe() + 1;
+
+  // Baustellengrafik nach Fertigstellung entfernen
+entferneBaustelleGrafik("hof", scene);
+// Baustellenkollision ebenfalls entfernen
+hindernisEntfernen("baustelle-hof");
+
+  if (setHofstufe(naechsteStufe)) {
+
+    // Neues Hofmodell nur im laufenden Spiel laden
+    if (spielBauernhaus) {
+      ladeBauernhausModell(naechsteStufe);
+    }
+
+    console.log(
+      "Hofausbau abgeschlossen. Stufe:",
+      naechsteStufe
+    );
+  }
+}
+
+    // Abgeschlossene Baustelle entfernen
+    beendeBaustelle(id);
+
+    // Neuen Zustand sofort speichern
+    speichereSpiel();
+  }
+}
+
+// Fertige Baustellen jede Sekunde pruefen
+setInterval(pruefeFertigeBaustellen, 1000);
+
 function speichereSpiel() {
 
 const daten = {
@@ -775,11 +915,91 @@ const daten = {
   lager: alleBestaende(),
   erfolge: alleErfolge(),
   hofstufe: getHofstufe(),
-  gebaeudeStufen: alleGebaeudeStufen()
+  traktorStufe: getTraktorStufe(),
+  gebaeudeStufen: alleGebaeudeStufen(),
+baustellen: alleBaustellen()
 };
-
   spielstandSpeichern(daten);
 }
+// ========================================
+// SPIELSTAND BEI WICHTIGEN AKTIONEN SICHERN
+// ========================================
+
+// ========================================
+// AUSBAUFORTSCHRITT UND SPEICHERUNG
+// ========================================
+
+// ========================================
+// AUSBAUFORTSCHRITT UND SPEICHERUNG
+// ========================================
+
+window.addEventListener("landlife:speichern", () => {
+
+  // =====================================
+  // TRAKTORAUSBAU
+  // =====================================
+
+  const traktorBaustelle = getBaustelle("traktor");
+
+  if (traktorBaustelle) {
+
+    registriereGebaeudeFortschritt(
+      "traktor",
+      () => spielTraktor,
+      traktorBaustelle.start,
+      traktorBaustelle.ende
+    );
+  }
+
+  // =====================================
+  // HOFAUSBAU
+  // =====================================
+
+  const hofBaustelle = getBaustelle("hof");
+
+  if (hofBaustelle) {
+
+    // Gesamte Hofbauzone waehrend des Ausbaus sperren
+sperrflaecheHinzufuegen(
+  "hof-baustelle",
+  bauzonen.hof.position,
+  bauzonen.hof.groesse,
+  0.3
+);
+
+    // Baustellengrafik anzeigen
+    const baustellenObjekt = zeigeBaustelle(
+      "hof",
+      scene,
+      ausbauDaten.hof.stufen[getHofstufe()].position
+    );
+
+    // Baustelle als Hindernis registrieren
+    if (baustellenObjekt) {
+
+      hindernisHinzufuegen(
+        "baustelle-hof",
+        baustellenObjekt,
+        0.5
+      );
+    }
+
+    // Fortschrittsbalken ueber dem Bauernhaus
+    registriereGebaeudeFortschritt(
+      "hof",
+      () => spielBauernhaus,
+      hofBaustelle.start,
+      hofBaustelle.ende
+    );
+  }
+
+  // =====================================
+  // SPIELSTAND SOFORT SPEICHERN
+  // =====================================
+
+  speichereSpiel();
+});
+
 // ========================================
 // SPIELSTAND AUTOMATISCH LADEN
 // ========================================
@@ -832,6 +1052,11 @@ if (daten.erfolge) {
   erfolgeLaden(daten.erfolge);
 }
 
+// Gespeicherte Traktorstufe wiederherstellen
+if (Number.isInteger(daten.traktorStufe)) {
+  setTraktorStufe(daten.traktorStufe);
+}
+
 // Hofstufe wiederherstellen
 if (Number.isInteger(daten.hofstufe)) {
   setHofstufe(daten.hofstufe);
@@ -842,12 +1067,77 @@ if (daten.gebaeudeStufen) {
   gebaeudeStufenLaden(daten.gebaeudeStufen);
 }
 
-  updateHUD();
-  console.log("Spielstand erfolgreich geladen!");
+// Laufende Baustellen wiederherstellen
+if (daten.baustellen) {
+  baustellenLaden(daten.baustellen);
+}
+
+updateHUD();
+console.log("Spielstand erfolgreich geladen!");
 }
 
 // Beim Spielstart gespeicherte Daten laden
+// Spielstand wiederherstellen
 ladeSpiel();
+
+// Bereits fertige Bauarbeiten abschliessen
+pruefeFertigeBaustellen();
+// Laufenden Traktorausbau nach Neustart wieder anzeigen
+const gespeicherteTraktorBaustelle = getBaustelle("traktor");
+
+if (gespeicherteTraktorBaustelle) {
+
+  registriereGebaeudeFortschritt(
+    "traktor",
+    () => spielTraktor,
+    gespeicherteTraktorBaustelle.start,
+    gespeicherteTraktorBaustelle.ende
+  );
+}
+
+// Laufende Hofbaustelle nach Neustart wieder anzeigen
+const gespeicherteHofBaustelle = getBaustelle("hof");
+
+if (gespeicherteHofBaustelle) {
+
+  // Hofbauzone nach Neustart erneut sperren
+sperrflaecheHinzufuegen(
+  "hof-baustelle",
+  bauzonen.hof.position,
+  bauzonen.hof.groesse,
+  0.3
+);
+
+const baustellenObjekt = zeigeBaustelle(
+  "hof",
+  scene,
+  ausbauDaten.hof.stufen[getHofstufe()].position
+);
+
+// Baustelle nach Neustart als Hindernis registrieren
+if (baustellenObjekt) {
+  hindernisHinzufuegen(
+    "baustelle-hof",
+    baustellenObjekt,
+    0.5
+  );
+}
+
+  // Fortschrittsbalken ueber dem Bauernhaus wiederherstellen
+  registriereGebaeudeFortschritt(
+    "hof",
+    () => spielBauernhaus,
+    gespeicherteHofBaustelle.start,
+    gespeicherteHofBaustelle.ende
+  );
+}
+
+// Bauernhaus passend zur Hofstufe laden
+ladeBauernhausModell(getHofstufe());
+
+// Traktor passend zur Traktorstufe laden
+ladeTraktorModell(getTraktorStufe());
+
 
 // Spielstand alle 10 Sekunden sichern
 setInterval(() => {
@@ -1598,6 +1888,9 @@ let gespeicherteKameraPosition = null;
 let gespeichertesKameraZiel = null;
 let gespeicherterZoom = null;
 
+// Hofposition unabhaengig vom Traktormodell merken
+let gespeicherteTraktorHofPosition = null;
+
 function starteErnteAnsicht(field) {
 
   if (!field || !spielTraktor) return;
@@ -1630,9 +1923,9 @@ console.log("Ernte gestartet fuer Feld:", field.id);
   // Grosses Erntefeld sichtbar machen
   ernteBereich.visible = true;
 
-  // Traktorposition sichern
-  spielTraktor.userData.altePosition =
-    spielTraktor.position.clone();
+// Hofposition unabhaengig vom 3D-Modell sichern
+gespeicherteTraktorHofPosition =
+  spielTraktor.position.clone();
 
   // Traktor an den Rand des grossen Feldes setzen
   const feldX = ernteBereich.position.x;
@@ -1889,12 +2182,23 @@ document.getElementById("harvestProgressFill").style.width =
   document.getElementById("joystickKnob").style.transform =
     "translate(0px, 0px)";
 
-  // Traktor an urspruengliche Position zuruecksetzen
-  if (spielTraktor && spielTraktor.userData.altePosition) {
-    spielTraktor.position.copy(
-      spielTraktor.userData.altePosition
-    );
-  }
+// Traktor zur gespeicherten Hofposition zurueckbringen
+if (spielTraktor && gespeicherteTraktorHofPosition) {
+
+  // Nur die horizontale Position wiederherstellen
+  spielTraktor.position.x = gespeicherteTraktorHofPosition.x;
+  spielTraktor.position.z = gespeicherteTraktorHofPosition.z;
+
+  // Aktuelle Modellunterkante auf Bodenhoehe setzen
+  spielTraktor.updateMatrixWorld(true);
+
+  const bounds = new THREE.Box3().setFromObject(spielTraktor);
+
+  spielTraktor.position.y -= bounds.min.y;
+
+  // Gespeicherte Position zuruecksetzen
+  gespeicherteTraktorHofPosition = null;
+}
 
   // Grosses Feld ausblenden
   ernteBereich.visible = false;
@@ -2013,8 +2317,50 @@ document.getElementById("cancelHarvestChoice").addEventListener(
 );
 // Kaufmenue initialisieren
 // Kaufmenue mit Spielmuenzen verbinden
-initShop((preis) => {
+// ========================================
+// KAUFSYSTEM
+// ========================================
 
+initShop((preis, kategorie = "tractor") => {
+
+  // ========================================
+// HOFBAUPLATZ PRUEFEN
+// ========================================
+
+if (kategorie === "farm") {
+
+  const zone = bauzonen.hof;
+
+  if (!zone || !spielTraktor) {
+    message.textContent =
+      "🏗️ Bauplatz kann nicht geprüft werden!";
+    return false;
+  }
+
+  const traktorPosition = new THREE.Box3()
+    .setFromObject(spielTraktor)
+    .getCenter(new THREE.Vector3());
+
+  // Sicherheitsabstand fuer den Traktor
+  const abstand = 1.5;
+
+  const halbeBreite = zone.groesse.breite / 2;
+  const halbeTiefe = zone.groesse.tiefe / 2;
+
+  const traktorImBaubereich =
+    Math.abs(traktorPosition.x - zone.position.x)
+      < halbeBreite + abstand &&
+    Math.abs(traktorPosition.z - zone.position.z)
+      < halbeTiefe + abstand;
+
+  if (traktorImBaubereich) {
+    message.textContent =
+      "🚜 Bitte fahre den Traktor zuerst aus dem Baubereich!";
+    return false;
+  }
+}
+
+  // Guthaben pruefen
   if (coins < preis) {
     message.textContent = "🪙 Nicht genug Münzen!";
     return false;
@@ -2026,12 +2372,29 @@ initShop((preis) => {
   // Anzeige aktualisieren
   updateHUD();
 
-  message.textContent = "🚜 Verbesserung gekauft!";
-// Naechste Traktorstufe laden
-const neueStufe = getTraktorStufe() + 1;
+  // Traktorausbau
+  if (kategorie === "tractor") {
 
-ladeTraktorModell(neueStufe);
+    // Der bisherige Traktor bleibt fahrbar.
+    // Das neue Modell wird erst nach
+    // Abschluss der 45 Sekunden geladen.
+
+    message.textContent =
+      "🚜 Traktorverbesserung gestartet!";
+  }
+
+  // Hofausbau
+  if (kategorie === "farm") {
+
+    message.textContent =
+      "🏗️ Hofausbau gestartet!";
+  }
+
+  // Kauf sofort speichern
+  speichereSpiel();
+
   return true;
+
 }, () => coins);
 
 // Einstellungsmenue aktivieren
@@ -2073,5 +2436,32 @@ window.testGebaeudeFortschritt = function() {
     "🏗️ Hof wird verbessert ...",
     start,
     ende
+  );
+};
+
+// ========================================
+// ENTWICKLERTEST - HOFVORAUSSETZUNGEN
+// ========================================
+
+window.testHofVoraussetzungen = function() {
+
+  // Genuegend erfolgreiche Vorgaenge
+  erfolgeLaden({
+    wheat: 100,
+    potato: 100,
+    corn: 100,
+    egg: 100,
+    fruit: 100
+  });
+
+  // Gebaeudevoraussetzungen fuer Hofstufe 3
+  setGebaeudeStufe("huehnerstall", 2);
+  setGebaeudeStufe("obstgarten", 1);
+
+  // Testwerte speichern
+  speichereSpiel();
+
+  console.log(
+    "Testvoraussetzungen fuer Hofstufe 2 und 3 erfuellt."
   );
 };

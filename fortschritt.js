@@ -107,11 +107,11 @@ export function registriereGebaeudeFortschritt(
   ende
 ) {
 
-  gebaeudeFortschritte.set(id, {
-    objekt,
-    start,
-    ende
-  });
+gebaeudeFortschritte.set(id, {
+  objekt,
+  start,
+  ende
+});
 }
 
 // Fortschritt entfernen
@@ -181,15 +181,18 @@ export function aktualisiereGebaeudeBalken(camera) {
     balken.firstElementChild.style.width =
       `${fortschritt * 100}%`;
 
-    // Position ueber dem Gebaeude bestimmen
-    if (!daten.objekt || !daten.objekt.parent) {
-      balken.style.display = "none";
-      continue;
-    }
 
-    const bounds = new THREE.Box3().setFromObject(
-      daten.objekt
-    );
+// Aktuelles Objekt ermitteln
+const objekt = typeof daten.objekt === "function"
+  ? daten.objekt()
+  : daten.objekt;
+
+if (!objekt || !objekt.parent) {
+  balken.style.display = "none";
+  continue;
+}
+
+const bounds = new THREE.Box3().setFromObject(objekt);
 
     const position = bounds.getCenter(
       new THREE.Vector3()

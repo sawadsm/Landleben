@@ -7,6 +7,32 @@ import * as THREE from "three";
 // Alle Hindernisse
 const hindernisse = new Map();
 
+// ========================================
+// FESTE SPERRFLAECHEN FUER BAUSTELLEN
+// ========================================
+
+const sperrflaechen = new Map();
+
+// Rechteckigen Baubereich sperren
+export function sperrflaecheHinzufuegen(
+  id,
+  position,
+  groesse,
+  abstand = 0.3
+) {
+
+  sperrflaechen.set(id, {
+    position: { ...position },
+    groesse: { ...groesse },
+    abstand
+  });
+}
+
+// Baubereich wieder freigeben
+export function sperrflaecheEntfernen(id) {
+  sperrflaechen.delete(id);
+}
+
 // Gebäude registrieren
 export function hindernisHinzufuegen(id, objekt, abstand = 0.3) {
 
@@ -22,6 +48,29 @@ export function hindernisEntfernen(id) {
 }
 
 export function positionIstFrei(x, z, traktorRadius = 0.5) {
+
+  // ========================================
+// FESTE BAUSTELLENFLAECHEN PRUEFEN
+// ========================================
+
+for (const flaeche of sperrflaechen.values()) {
+
+  const { position, groesse, abstand } = flaeche;
+
+  const sicherheit = abstand + traktorRadius;
+
+  const halbeBreite = groesse.breite / 2;
+  const halbeTiefe = groesse.tiefe / 2;
+
+  if (
+    x >= position.x - halbeBreite - sicherheit &&
+    x <= position.x + halbeBreite + sicherheit &&
+    z >= position.z - halbeTiefe - sicherheit &&
+    z <= position.z + halbeTiefe + sicherheit
+  ) {
+    return false;
+  }
+}
 
   for (const [id, eintrag] of hindernisse) {
 

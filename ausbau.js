@@ -8,7 +8,10 @@ export const ausbauDaten = {
   stufen: {
     1: {
       preis: 0,
-      voraussetzungen: {}
+      voraussetzungen: {},
+      modell: "grafik/gebaeude/farmhouse-light.glb",
+      groesse: 8,
+      position: { x: -5, z: -6 }
     },
 
     2: {
@@ -18,7 +21,10 @@ export const ausbauDaten = {
         potato: 10,
         corn: 10,
         egg: 10
-      }
+      },
+      modell: "grafik/gebaeude/farmhouse-light.glb",
+      groesse: 9,
+      position: { x: -6, z: -7 }
     },
 
     3: {
@@ -31,11 +37,13 @@ export const ausbauDaten = {
         fruit: 30,
         huehnerstallStufe: 2,
         obstgartenStufe: 1
-      }
+      },
+      modell: "grafik/gebaeude/farmhouse-light.glb",
+      groesse: 10,
+      position: { x: -7, z: -8 }
     }
   }
 },
-
 
   traktor: {
     name: "Traktor",
