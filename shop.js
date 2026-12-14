@@ -52,6 +52,9 @@ export function initShop(kaufen, getCoins) {
 
   const tractorShop = document.getElementById("tractorShop");
   const farmShop = document.getElementById("farmShop");
+  // Acker-Untermenue
+const fieldShop = document.getElementById("fieldShop");
+const backFromField = document.getElementById("backFromField");
 
   const closeShop = document.getElementById("closeShop");
   const backToShop = document.getElementById("backToShop");
@@ -59,6 +62,9 @@ export function initShop(kaufen, getCoins) {
 
   const buyButton = document.getElementById("buyTractorUpgrade");
   const buyFarmButton = document.getElementById("buyFarmUpgrade");
+  
+  // Kaufbutton fuer den Ackerausbau
+const buyFieldButton = document.getElementById("buyFieldUpgrade");
 
   // Kaufkategorien
   const kategorien = {
@@ -149,6 +155,84 @@ buyButton.disabled = vorhandeneMuenzen < benoetigteMuenzen;
   // ========================================
 // HOF-FORTSCHRITT ANZEIGEN
 // ========================================
+
+// ========================================
+// ACKER-FORTSCHRITT ANZEIGEN
+// ========================================
+
+function aktualisiereAckerAnzeige() {
+
+  const aktuelleStufe = getGebaeudeStufe("acker");
+  const acker = ausbauDaten.acker;
+  const naechsteStufe = aktuelleStufe + 1;
+
+  const kaufButton = document.getElementById("buyFieldUpgrade");
+
+  document.getElementById("fieldCurrentLevel").textContent =
+    `Aktuelle Stufe: ${aktuelleStufe}`;
+
+  // Maximale Stufe erreicht
+  if (naechsteStufe > acker.maxStufe) {
+
+    document.getElementById("fieldUpgradePrice").textContent =
+      "Alle Ackerflächen freigeschaltet.";
+
+    document.getElementById("fieldRequiredFarm").textContent = "";
+
+    kaufButton.textContent = "✅ Maximale Stufe erreicht";
+    kaufButton.disabled = true;
+    return;
+  }
+
+  const daten = acker.stufen[naechsteStufe];
+
+  const muenzen = getCoins();
+  const genugMuenzen = muenzen >= daten.preis;
+  const hofstufe = getHofstufe();
+  const hofErfuellt = hofstufe >= daten.hofstufe;
+
+  // Zahlen getrennt von Bezeichnungen darstellen
+  function setzeAnzeige(id, bezeichnung, vorhanden, benoetigt, erfuellt) {
+
+    const element = document.getElementById(id);
+    element.replaceChildren();
+
+    const name = document.createElement("span");
+    name.textContent = `${bezeichnung}: `;
+    name.style.color = "#254c34";
+
+    const zahlen = document.createElement("span");
+    zahlen.textContent = `${vorhanden}/${benoetigt}`;
+    zahlen.style.color = erfuellt ? "#222222" : "#c62828";
+    zahlen.style.fontWeight = "bold";
+
+    element.append(name, zahlen);
+  }
+
+  setzeAnzeige(
+    "fieldUpgradePrice",
+    "🪙 Münzen",
+    muenzen.toLocaleString("de-DE"),
+    daten.preis.toLocaleString("de-DE"),
+    genugMuenzen
+  );
+
+  setzeAnzeige(
+    "fieldRequiredFarm",
+    "🏡 Hofstufe",
+    hofstufe,
+    daten.hofstufe,
+    hofErfuellt
+  );
+
+  const alleErfuellt = genugMuenzen && hofErfuellt;
+
+  kaufButton.disabled = !alleErfuellt;
+  kaufButton.textContent = alleErfuellt
+    ? "🌾 Acker erweitern"
+    : "🔒 Voraussetzungen fehlen";
+}
+
 
 function aktualisiereHofAnzeige() {
 
@@ -337,6 +421,17 @@ kaufButton.textContent = alleErfuellt
 
   function oeffneKategorie(kategorie) {
 
+    // Acker-Untermenue oeffnen
+if (kategorie === "field") {
+  aktualisiereAckerAnzeige();
+
+  hauptmenue.style.display = "none";
+  fieldShop.style.display = "block";
+  closeShop.style.display = "none";
+
+  return;
+}
+
     if (!kategorien[kategorie]) return;
 
     if (kategorie === "farm") {
@@ -375,6 +470,7 @@ kaufButton.textContent = alleErfuellt
 
     tractorShop.style.display = "none";
     farmShop.style.display = "none";
+    fieldShop.style.display = "none";
 
     hauptmenue.style.display = "flex";
     closeShop.style.display = "block";
@@ -539,7 +635,131 @@ buyFarmButton.addEventListener("click", () => {
   );
 });
 
+// ========================================
+// ACKERAUSBAU STARTEN
+// ========================================
+
+buyFieldButton.addEventListener("click", () => {
+
+  const aktuelleStufe = getGebaeudeStufe("acker");
+  const naechsteStufe = aktuelleStufe + 1;
+  const acker = ausbauDaten.acker;
+
+  // Maximale Stufe pruefen
+  if (naechsteStufe > acker.maxStufe) return;
+
+  // Doppelten Ausbau verhindern
+  if (istBaustelleAktiv("acker")) return;
+
+  const daten = acker.stufen[naechsteStufe];
+
+  // Hofstufe pruefen
+  if (getHofstufe() < daten.hofstufe) {
+    aktualisiereAckerAnzeige();
+    return;
+  }
+
+  // Guthaben pruefen
+  if (!getCoins || getCoins() < daten.preis) {
+    document.getElementById("message").textContent =
+      "🪙 Nicht genug Münzen!";
+    return;
+  }
+
+  // Ausbau starten
+  const gestartet = starteBaustelle(
+    "acker",
+    vorgangsZeiten.gebaeudeVerbessern
+  );
+
+  if (!gestartet) return;
+
+  // Kaufpreis sofort abbuchen
+  if (!kaufFunktion || !kaufFunktion(daten.preis, "field")) {
+    beendeBaustelle("acker");
+    return;
+  }
+
+  // Spielstand sofort sichern
+  window.dispatchEvent(new Event("landlife:speichern"));
+
+  const baustelle = getBaustelle("acker");
+
+  // Kaufmenue schliessen
+  zurueck();
+  shopDialog.style.display = "none";
+
+  // Fortschrittsfenster anzeigen
+  zeigeFortschritt(
+    "🌾 Acker wird erweitert ...",
+    baustelle.start,
+    baustelle.ende
+  );
+});
+
   backToShop.addEventListener("click", zurueck);
   backFromFarm.addEventListener("click", zurueck);
+  // ========================================
+// ACKERAUSBAU STARTEN
+// ========================================
+
+buyFieldButton.addEventListener("click", () => {
+
+  const aktuelleStufe = getGebaeudeStufe("acker");
+  const naechsteStufe = aktuelleStufe + 1;
+  const acker = ausbauDaten.acker;
+
+  // Maximale Stufe pruefen
+  if (naechsteStufe > acker.maxStufe) return;
+
+  // Kein doppelter Ausbau
+  if (istBaustelleAktiv("acker")) return;
+
+  const daten = acker.stufen[naechsteStufe];
+
+  // Hofstufe pruefen
+  if (getHofstufe() < daten.hofstufe) {
+    aktualisiereAckerAnzeige();
+    return;
+  }
+
+  // Muenzen pruefen
+  if (!getCoins || getCoins() < daten.preis) {
+    document.getElementById("message").textContent =
+      "🪙 Nicht genug Münzen!";
+    return;
+  }
+
+  // Baustelle starten
+  const gestartet = starteBaustelle(
+    "acker",
+    vorgangsZeiten.gebaeudeVerbessern
+  );
+
+  if (!gestartet) return;
+
+  // Kaufpreis sofort abbuchen
+  if (!kaufFunktion || !kaufFunktion(daten.preis, "field")) {
+    beendeBaustelle("acker");
+    return;
+  }
+
+  // Ausbau sofort speichern
+  window.dispatchEvent(new Event("landlife:speichern"));
+
+  const baustelle = getBaustelle("acker");
+
+  // Kaufmenue schliessen
+  zurueck();
+  shopDialog.style.display = "none";
+
+  // Fortschrittsfenster anzeigen
+  zeigeFortschritt(
+    "🌾 Acker wird erweitert ...",
+    baustelle.start,
+    baustelle.ende
+  );
+});
+  backFromField.addEventListener("click", zurueck);
   closeShop.addEventListener("click", zurueck);
 }

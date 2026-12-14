@@ -1,6 +1,30 @@
 // Zentrale Ausbauverwaltung fuer Landleben
 
 export const ausbauDaten = {
+    acker: {
+    name: "Acker",
+    maxStufe: 3,
+
+    stufen: {
+      1: {
+        preis: 0,
+        felder: 2,
+        hofstufe: 1
+      },
+
+      2: {
+        preis: 1000,
+        felder: 4,
+        hofstufe: 2
+      },
+
+      3: {
+        preis: 3000,
+        felder: 6,
+        hofstufe: 3
+      }
+    }
+  },
   hof: {
   name: "Hof",
   maxStufe: 3,
@@ -20,7 +44,7 @@ export const ausbauDaten = {
         wheat: 10,
         potato: 10,
         corn: 10,
-        egg: 10
+        // egg: 10
       },
       modell: "grafik/gebaeude/farmhouse-light.glb",
       groesse: 9,
@@ -33,10 +57,10 @@ export const ausbauDaten = {
         wheat: 30,
         potato: 30,
         corn: 30,
-        egg: 30,
-        fruit: 30,
-        huehnerstallStufe: 2,
-        obstgartenStufe: 1
+        // egg: 30,
+        // fruit: 30,
+        // huehnerstallStufe: 2,
+        // obstgartenStufe: 1
       },
       modell: "grafik/gebaeude/farmhouse-light.glb",
       groesse: 10,

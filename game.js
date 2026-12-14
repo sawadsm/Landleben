@@ -5,9 +5,10 @@ import {
   ausbauDaten,
   getHofstufe,
   setHofstufe,
-  alleGebaeudeStufen,
-  gebaeudeStufenLaden,
+  getGebaeudeStufe,
   setGebaeudeStufe,
+  alleGebaeudeStufen,
+  gebaeudeStufenLaden
 } from "./ausbau.js";
 import {
   initShop,
@@ -22,7 +23,10 @@ import {
   sperrflaecheEntfernen
 } from "./kollision.js";
 import { initEinstellungen } from "./einstellungen.js";
-import { bauzonen } from "./bauplaetze.js";
+import {
+  bauzonen,
+  ackerPositionen
+} from "./bauplaetze.js";
 import {
   erfolgHinzufuegen,
   erfolgAnzahl,
@@ -778,11 +782,35 @@ function setzeFeldpflanzen(field, frucht) {
   }
 }
 
-createField(-1, 1);
-createField(4, 1);
+// ========================================
+// ACKERFELDER NACH AUSBAUSTUFE ERSTELLEN
+// ========================================
+
+function aktualisiereAckerfelder() {
+
+  const stufe = getGebaeudeStufe("acker");
+  const anzahlFelder = ausbauDaten.acker.stufen[stufe].felder;
+
+  // Nur noch nicht vorhandene Felder erstellen
+  for (const position of ackerPositionen.slice(0, anzahlFelder)) {
+
+    const bereitsVorhanden = fields.some(
+      field => field.id === position.id
+    );
+
+    if (bereitsVorhanden) continue;
+
+    createField(position.x, position.z);
+  }
+}
+
+
+// ========================================
+// ACKERFELDER NACH AUSBAUSTUFE ERSTELLEN
+// ========================================
 
 // Spielwerte
-let coins = 250;
+let coins = 25000;
 let wheat = 0;
 let potatoes = 0;
 let corn = 0;
@@ -897,6 +925,42 @@ hindernisEntfernen("baustelle-hof");
   }
 }
 
+// ========================================
+// ACKERAUSBAU ABSCHLIESSEN
+// ========================================
+
+if (id === "acker") {
+
+  // Ackerbaustelle nach Fertigstellung entfernen
+entferneBaustelleGrafik("acker", scene);
+
+  // Baustellensperren der neuen Felder entfernen
+for (const feld of ackerPositionen) {
+  sperrflaecheEntfernen(
+    `acker-baustelle-${feld.id}`
+  );
+}
+
+  const aktuelleStufe = getGebaeudeStufe("acker");
+  const naechsteStufe = aktuelleStufe + 1;
+
+  // Maximale Ackerstufe beachten
+  if (naechsteStufe <= ausbauDaten.acker.maxStufe) {
+
+    // Neue Ackerstufe aktivieren
+    if (setGebaeudeStufe("acker", naechsteStufe)) {
+
+      // Neue Felder erstellen
+      aktualisiereAckerfelder();
+
+      console.log(
+        "Ackerausbau abgeschlossen. Stufe:",
+        naechsteStufe
+      );
+    }
+  }
+}
+
     // Abgeschlossene Baustelle entfernen
     beendeBaustelle(id);
 
@@ -994,6 +1058,51 @@ sperrflaecheHinzufuegen(
   }
 
   // =====================================
+// ACKERAUSBAU
+// =====================================
+
+const ackerBaustelle = getBaustelle("acker");
+
+if (ackerBaustelle) {
+  // Nur die zwei neuen Felder waehrend des Ausbaus sperren
+const aktuelleAckerstufe = getGebaeudeStufe("acker");
+
+const neueFelder = ackerPositionen.slice(
+  aktuelleAckerstufe * 2,
+  aktuelleAckerstufe * 2 + 2
+);
+
+for (const feld of neueFelder) {
+  sperrflaecheHinzufuegen(
+    `acker-baustelle-${feld.id}`,
+    { x: feld.x, z: feld.z },
+    { breite: 4, tiefe: 4 },
+    0.3
+  );
+}
+
+  // Ackerzone als Fortschrittsziel verwenden
+  // Baustellengrafik fuer den Acker anzeigen
+const ackerBaustellenObjekt = zeigeBaustelle(
+  "acker",
+  scene,
+  bauzonen.acker.position
+);
+
+  registriereGebaeudeFortschritt(
+    "acker",
+    () => bauzonenVorschau.children.find(
+      objekt =>
+        objekt.position.x === bauzonen.acker.position.x &&
+        objekt.position.z === bauzonen.acker.position.z
+    ),
+    ackerBaustelle.start,
+    ackerBaustelle.ende
+  );
+}
+
+
+  // =====================================
   // SPIELSTAND SOFORT SPEICHERN
   // =====================================
 
@@ -1080,6 +1189,9 @@ console.log("Spielstand erfolgreich geladen!");
 // Spielstand wiederherstellen
 ladeSpiel();
 
+// Freigeschaltete Ackerfelder wiederherstellen
+aktualisiereAckerfelder();
+
 // Bereits fertige Bauarbeiten abschliessen
 pruefeFertigeBaustellen();
 // Laufenden Traktorausbau nach Neustart wieder anzeigen
@@ -1129,6 +1241,51 @@ if (baustellenObjekt) {
     () => spielBauernhaus,
     gespeicherteHofBaustelle.start,
     gespeicherteHofBaustelle.ende
+  );
+}
+
+// ========================================
+// ACKERBAUSTELLE NACH NEUSTART
+// ========================================
+
+const gespeicherteAckerBaustelle = getBaustelle("acker");
+
+if (gespeicherteAckerBaustelle) {
+
+  const ackerStufe = getGebaeudeStufe("acker");
+
+  // Nur die zwei neuen Feldpositionen sperren
+  const neueFelder = ackerPositionen.slice(
+    ackerStufe * 2,
+    ackerStufe * 2 + 2
+  );
+
+  for (const feld of neueFelder) {
+    sperrflaecheHinzufuegen(
+      `acker-baustelle-${feld.id}`,
+      { x: feld.x, z: feld.z },
+      { breite: 4, tiefe: 4 },
+      0.3
+    );
+  }
+
+  // Baustellengrafik wiederherstellen
+  zeigeBaustelle(
+    "acker",
+    scene,
+    bauzonen.acker.position
+  );
+
+  // Kleinen Fortschrittsbalken wiederherstellen
+  registriereGebaeudeFortschritt(
+    "acker",
+    () => bauzonenVorschau.children.find(
+      objekt =>
+        objekt.position.x === bauzonen.acker.position.x &&
+        objekt.position.z === bauzonen.acker.position.z
+    ),
+    gespeicherteAckerBaustelle.start,
+    gespeicherteAckerBaustelle.ende
   );
 }
 
@@ -2464,4 +2621,12 @@ window.testHofVoraussetzungen = function() {
   console.log(
     "Testvoraussetzungen fuer Hofstufe 2 und 3 erfuellt."
   );
+};
+
+// Entwicklertest: Hofstufe setzen
+window.testHofstufe = function(stufe) {
+  if (setHofstufe(stufe)) {
+    speichereSpiel();
+    console.log("Test-Hofstufe:", stufe);
+  }
 };

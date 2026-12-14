@@ -72,14 +72,14 @@ obstgarten: {
 // Vier weitere werden später freigeschaltet.
 
 export const ackerPositionen = [
-  { id: 1, x: -1, z: 1, abHofstufe: 1 },
-  { id: 2, x: 4, z: 1, abHofstufe: 1 },
+  { id: 1, x: -1, z: 1, abAckerstufe: 1 },
+  { id: 2, x: 4, z: 1, abAckerstufe: 1 },
 
-  { id: 3, x: -1, z: 6, abHofstufe: 2 },
-  { id: 4, x: 4, z: 6, abHofstufe: 2 },
+  { id: 3, x: -1, z: 6, abAckerstufe: 2 },
+  { id: 4, x: 4, z: 6, abAckerstufe: 2 },
 
-  { id: 5, x: -1, z: 11, abHofstufe: 3 },
-  { id: 6, x: 4, z: 11, abHofstufe: 3 }
+  { id: 5, x: -1, z: 11, abAckerstufe: 3 },
+  { id: 6, x: 4, z: 11, abAckerstufe: 3 }
 ];
 
 
