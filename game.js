@@ -810,7 +810,7 @@ function aktualisiereAckerfelder() {
 // ========================================
 
 // Spielwerte
-let coins = 25000;
+let coins = 250;
 let wheat = 0;
 let potatoes = 0;
 let corn = 0;
