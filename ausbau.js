@@ -44,7 +44,7 @@ export const ausbauDaten = {
         wheat: 10,
         potato: 10,
         corn: 10,
-        // egg: 10
+        egg: 10
       },
       modell: "grafik/gebaeude/farmhouse-light.glb",
       groesse: 9,
@@ -57,7 +57,7 @@ export const ausbauDaten = {
         wheat: 30,
         potato: 30,
         corn: 30,
-        // egg: 30,
+        egg: 30,
         // fruit: 30,
         // huehnerstallStufe: 2,
         // obstgartenStufe: 1

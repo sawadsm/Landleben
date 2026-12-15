@@ -347,17 +347,17 @@ anzeige.style.cssText = `
     pointer-events: none;
     z-index: 1000;
 
-    width: 48px;
-    height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    width: 28px;
+height: 28px;
+display: flex;
+align-items: center;
+justify-content: center;
 
     background: #00FF00;
     color: #FFFFFF;
     border-radius: 50%;
 
-    font-size: 34px;
+    font-size: 21px;
     font-weight: bold;
 
     transform: translate(-50%, -50%);
@@ -1130,9 +1130,13 @@ requestAnimationFrame(aufleuchten);
 // ========================================
 // ERNTEERFOLG ANZEIGEN - HTML
 // ========================================
-function zeigeErnteErfolg(field) {
-  const daten = fruchtDaten[field.cropType];
-  if (!daten) return;
+// ========================================
+// EINHEITLICHE PRODUKTANZEIGE
+// ========================================
+function zeigeProduktAnzeige(produkt, menge, position) {
+
+  const daten = fruchtDaten[produkt];
+  if (!daten || !position) return;
 
   const anzeige = document.createElement("div");
 
@@ -1151,29 +1155,23 @@ function zeigeErnteErfolg(field) {
     opacity: 1;
   `;
 
-  const menge = document.createElement("span");
-  menge.textContent = `+${daten.reward} `;
+  const zahl = document.createElement("span");
+  zahl.textContent = `${menge > 0 ? "+" : ""}${menge} `;
 
   const symbol = document.createElement("span");
   symbol.textContent = daten.symbol;
   symbol.style.fontFamily =
     '"Segoe UI Emoji", "Apple Color Emoji", sans-serif';
 
-  anzeige.append(menge, symbol);
+  anzeige.append(zahl, symbol);
   document.body.appendChild(anzeige);
-
-  const position = new THREE.Vector3(
-    field.soil.position.x,
-    2.8,
-    field.soil.position.z
-  );
 
   const start = performance.now();
 
   function animieren(zeit) {
     const vergangen = zeit - start;
 
-    // Position ueber dem Feld aktualisieren
+    // Position in Bildschirmkoordinaten umrechnen
     const bildPosition = position.clone().project(camera);
 
     const x = (bildPosition.x * 0.5 + 0.5) *
@@ -1193,7 +1191,7 @@ function zeigeErnteErfolg(field) {
     anzeige.style.transform =
       `translate(-50%, -50%) scale(${1 + impuls * 0.25})`;
 
-    // Sanftes Ausblenden
+    // Letzte Sekunde sanft ausblenden
     if (vergangen >= 4000) {
       const fortschritt = Math.min(
         (vergangen - 4000) / 1000,
@@ -1214,6 +1212,27 @@ function zeigeErnteErfolg(field) {
   }
 
   requestAnimationFrame(animieren);
+}
+
+// ========================================
+// ACKERERNTE - BESTEHENDE ANZEIGE
+// ========================================
+function zeigeErnteErfolg(field) {
+
+  const daten = fruchtDaten[field.cropType];
+  if (!daten) return;
+
+  const position = new THREE.Vector3(
+    field.soil.position.x,
+    2.8,
+    field.soil.position.z
+  );
+
+  zeigeProduktAnzeige(
+    field.cropType,
+    daten.reward,
+    position
+  );
 }
 
 // Pflanzen fuer ein Feld vorbereiten
@@ -1280,7 +1299,7 @@ function aktualisiereAckerfelder() {
 // ========================================
 
 // Spielwerte
-let coins = 25000;
+let coins = 250;
 let wheat = 0;
 let potatoes = 0;
 let corn = 0;
@@ -2245,6 +2264,23 @@ document.getElementById("feedChickens").addEventListener(
       return;
     }
 
+    // Futterverbrauch ueber dem Huehnerstall anzeigen
+if (spielHuehnerstall) {
+
+  const bounds = new THREE.Box3().setFromObject(
+    spielHuehnerstall
+  );
+
+  const position = bounds.getCenter(new THREE.Vector3());
+  position.y = bounds.max.y + 0.8;
+
+  zeigeProduktAnzeige(
+    regeln.futterProdukt,
+    -regeln.futterMenge,
+    position
+  );
+}
+
     // Eiermenge anhand der Stallstufe
     const stufe = getGebaeudeStufe("huehnerstall");
 
@@ -2290,6 +2326,18 @@ function sammleHuehnerEier() {
   const menge = huehnerProduktion.eierMenge;
 
   if (!Number.isInteger(menge) || menge <= 0) return false;
+
+  // Tatsaechliche Eiermenge anzeigen
+if (spielHuehnerstall) {
+  const bounds = new THREE.Box3().setFromObject(
+    spielHuehnerstall
+  );
+
+  const position = bounds.getCenter(new THREE.Vector3());
+  position.y = bounds.max.y + 0.8;
+
+  zeigeProduktAnzeige("egg", menge, position);
+}
 
   // Eier ins Lager legen
   einlagern("egg", menge);
