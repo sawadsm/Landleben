@@ -137,6 +137,25 @@ const gebaeudeStufen = {
   acker: 1
 };
 
+// ========================================
+// PRODUKTIONSREGELN DER GEBAEUDE
+// ========================================
+export const gebaeudeProduktion = {
+
+  huehnerstall: {
+    futterProdukt: "wheat",
+    futterMenge: 10,
+    ertragProdukt: "egg",
+
+    ertragProStufe: {
+      1: 5,
+      2: 10,
+      3: 15
+    }
+  }
+
+};
+
 // Aktuelle Gebaeudestufe abfragen
 export function getGebaeudeStufe(name) {
   return gebaeudeStufen[name] ?? 0;

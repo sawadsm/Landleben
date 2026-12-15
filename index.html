@@ -128,7 +128,9 @@
   </div>
 </div>
 
-<!-- Huehnerstall-Menue -->
+<!-- =====================================
+     HUEHNERSTALL - FUETTERN
+===================================== -->
 <div id="chickenDialog"
      style="display:none; position:fixed; inset:0;
      width:100%; height:100%; z-index:1000;
@@ -137,26 +139,42 @@
 
   <div class="fieldDialogBox">
 
-    <h3>🐔 Hühnerstall</h3>
-
-    <p id="chickenLevel">⭐ Stufe 1</p>
-
-    <p>🌾 Futter: 10 Weizen</p>
-
-    <p id="chickenStatus">
-      🐔 Bereit zum Füttern
-    </p>
+    <h3>🐔 Hühner füttern?</h3>
 
     <button id="feedChickens" type="button">
-      🌾 Hühner füttern
-    </button>
-
-    <button id="collectEggs" type="button" disabled>
-      🥚 Eier einsammeln
+      🌾 Füttern
     </button>
 
     <button id="closeChickenDialog" type="button">
-      Schließen
+      Abbrechen
+    </button>
+
+  </div>
+</div>
+
+<!-- =====================================
+     HUEHNERSTALL - EIER EINSAMMELN
+===================================== -->
+<div id="eggDialog"
+     style="display:none; position:fixed; inset:0;
+     width:100%; height:100%; z-index:1000;
+     align-items:center; justify-content:center;
+     background:rgba(0,0,0,0.35);">
+
+  <div class="fieldDialogBox">
+
+    <h3>🥚 Eier einsammeln?</h3>
+
+    <button id="autoCollectEggs" type="button">
+      🧺 Automatisch einsammeln
+    </button>
+
+    <button id="manualCollectEggs" type="button">
+      ✋ Von Hand einsammeln
+    </button>
+
+    <button id="closeEggDialog" type="button">
+      Abbrechen
     </button>
 
   </div>

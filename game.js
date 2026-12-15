@@ -2,13 +2,14 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.m
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 import { fruchtDaten } from "./fruechte.js";
 import {
-  ausbauDaten,
-  getHofstufe,
-  setHofstufe,
-  getGebaeudeStufe,
-  setGebaeudeStufe,
-  alleGebaeudeStufen,
-  gebaeudeStufenLaden
+ ausbauDaten,
+ gebaeudeProduktion,
+ getHofstufe,
+ setHofstufe,
+ getGebaeudeStufe,
+ setGebaeudeStufe,
+ alleGebaeudeStufen,
+ gebaeudeStufenLaden
 } from "./ausbau.js";
 import {
   initShop,
@@ -306,6 +307,202 @@ function ladeBauernhausModell(stufe) {
 // Echtes 3D-Huehnerstallmodell laden
 let spielHuehnerstall = null;
 
+// ========================================
+// SICHTBARE EIER IM HUEHNERSTALL
+// ========================================
+let huehnerEierGruppe = null;
+
+// ========================================
+// EIERPOSITIONEN JE HUEHNERSTALLSTUFE
+// ========================================
+const huehnerEierPositionen = {
+  1: { x: -1.2, y: 0.3, z: 0 },
+  2: { x: -1.2, y: 0.3, z: 0 },
+  3: { x: -1.2, y: 0.3, z: 0 }
+};
+
+// ========================================
+// HUEHNERSTALL - PRODUKTION FERTIG
+// ========================================
+function zeigeHuehnerFertigSymbol() {
+
+  if (!spielHuehnerstall) return;
+
+  const anzeige = document.createElement("div");
+
+  anzeige.textContent = "✓";
+anzeige.style.background = "#00FF00";
+anzeige.style.color = "#FFFFFF";
+anzeige.style.borderRadius = "50%";
+anzeige.style.width = "48px";
+anzeige.style.height = "48px";
+anzeige.style.display = "flex";
+anzeige.style.alignItems = "center";
+anzeige.style.justifyContent = "center";
+anzeige.style.fontSize = "34px";
+anzeige.style.fontWeight = "bold";
+
+anzeige.style.cssText = `
+    position: fixed;
+    pointer-events: none;
+    z-index: 1000;
+
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #00FF00;
+    color: #FFFFFF;
+    border-radius: 50%;
+
+    font-size: 34px;
+    font-weight: bold;
+
+    transform: translate(-50%, -50%);
+    transform-origin: center;
+    opacity: 1;
+`;
+
+  document.body.appendChild(anzeige);
+
+  const start = performance.now();
+
+  function animieren(zeit) {
+
+    const vergangen = zeit - start;
+
+    // Position ueber dem Stall berechnen
+    const bounds = new THREE.Box3().setFromObject(
+      spielHuehnerstall
+    );
+
+    const position = bounds.getCenter(new THREE.Vector3());
+    position.y = bounds.max.y + 0.8;
+
+    position.project(camera);
+
+    const x = (position.x * 0.5 + 0.5) *
+      window.innerWidth;
+
+    const y = (-position.y * 0.5 + 0.5) *
+      window.innerHeight;
+
+    anzeige.style.left = `${x}px`;
+    anzeige.style.top = `${y}px`;
+
+    // Kurzer Groessenimpuls
+    const impuls = vergangen < 300
+      ? Math.sin((vergangen / 300) * Math.PI)
+      : 0;
+
+    anzeige.style.transform =
+      `translate(-50%, -50%) scale(${1 + impuls * 0.3})`;
+
+    // Letzte Sekunde sanft ausblenden
+    if (vergangen >= 4000) {
+
+      const fortschritt = Math.min(
+        (vergangen - 4000) / 1000,
+        1
+      );
+
+      const weich = fortschritt * fortschritt *
+        (3 - 2 * fortschritt);
+
+      anzeige.style.opacity = 1 - weich;
+    }
+
+    if (vergangen < 5000) {
+      requestAnimationFrame(animieren);
+    } else {
+      anzeige.remove();
+    }
+  }
+
+  requestAnimationFrame(animieren);
+}
+
+function zeigeHuehnerEier() {
+
+  if (!spielHuehnerstall) return;
+
+  entferneHuehnerEier();
+
+  const stufe = getGebaeudeStufe("huehnerstall");
+
+  const position =
+    huehnerEierPositionen[stufe] ??
+    huehnerEierPositionen[1];
+
+  const gruppe = new THREE.Group();
+
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xfff1d6,
+    roughness: 0.65
+  });
+
+  const geometrie = new THREE.SphereGeometry(0.22, 16, 12);
+
+  const positionen = [
+    [-0.45, 0, 0],
+    [-0.2, 0, 0.2],
+    [0.1, 0, -0.15],
+    [0.4, 0, 0.1],
+    [0, 0, 0.4]
+  ];
+
+  positionen.forEach(([x, y, z]) => {
+
+    const ei = new THREE.Mesh(geometrie, material);
+
+    ei.position.set(x, y, z);
+    ei.scale.set(0.8, 1.15, 0.8);
+
+    gruppe.add(ei);
+  });
+
+  // Position relativ zum Stall in Weltkoordinaten
+  gruppe.position.set(
+    spielHuehnerstall.position.x + position.x,
+    position.y,
+    spielHuehnerstall.position.z + position.z
+  );
+
+  // Direkt zur Szene hinzufuegen
+  scene.add(gruppe);
+
+  huehnerEierGruppe = gruppe;
+}
+
+function entferneHuehnerEier() {
+
+  if (!huehnerEierGruppe) return;
+
+  huehnerEierGruppe.parent?.remove(huehnerEierGruppe);
+
+  huehnerEierGruppe.traverse(objekt => {
+    if (objekt.isMesh) {
+      objekt.geometry.dispose();
+      objekt.material.dispose();
+    }
+  });
+
+  huehnerEierGruppe = null;
+}
+
+// ========================================
+// HUEHNERSTALL - PRODUKTIONSZUSTAND
+// ========================================
+let huehnerProduktion = {
+  status: "bereit",
+  start: null,
+  ende: null,
+  eierMenge: 0
+};
+
+
 const stallLoader = new GLTFLoader();
 
 stallLoader.load(
@@ -334,6 +531,39 @@ stallLoader.load(
     scene.add(stall);
     // Huehnerstall fuer Klickerkennung merken
 spielHuehnerstall = stall;
+// ========================================
+// HUEHNERPRODUKTION NACH NEUSTART
+// ========================================
+if (huehnerProduktion.status === "laeuft") {
+
+  if (
+    Number.isFinite(huehnerProduktion.start) &&
+    Number.isFinite(huehnerProduktion.ende)
+  ) {
+
+    // Laufenden Fortschrittsbalken wiederherstellen
+    if (Date.now() < huehnerProduktion.ende) {
+
+      registriereGebaeudeFortschritt(
+        "huehner-produktion",
+        () => spielHuehnerstall,
+        huehnerProduktion.start,
+        huehnerProduktion.ende
+      );
+
+    } else {
+
+      // Bereits abgeschlossene Produktion
+      pruefeHuehnerProduktion();
+    }
+  }
+
+} else if (huehnerProduktion.status === "fertig") {
+
+  // Fertige Eier nach Neustart wieder anzeigen
+  zeigeHuehnerEier();
+}
+
 hindernisHinzufuegen("huehnerstall", stall, 0.3);
     console.log("Huehnerstall erfolgreich geladen!");
   },
@@ -1234,7 +1464,10 @@ autoHarvestEnd: field.autoHarvestEnd ?? null
   hofstufe: getHofstufe(),
   traktorStufe: getTraktorStufe(),
   gebaeudeStufen: alleGebaeudeStufen(),
-baustellen: alleBaustellen()
+baustellen: alleBaustellen(),
+
+// Huehnerproduktion speichern
+huehnerProduktion: { ...huehnerProduktion }
 };
   spielstandSpeichern(daten);
 }
@@ -1436,6 +1669,30 @@ if (daten.gebaeudeStufen) {
 if (daten.baustellen) {
   baustellenLaden(daten.baustellen);
 }
+// ========================================
+// HUEHNERPRODUKTION WIEDERHERSTELLEN
+// ========================================
+if (daten.huehnerProduktion) {
+
+  const gespeichert = daten.huehnerProduktion;
+
+  if (
+    ["bereit", "laeuft", "fertig"].includes(gespeichert.status) &&
+    (gespeichert.start === null ||
+      Number.isFinite(gespeichert.start)) &&
+    (gespeichert.ende === null ||
+      Number.isFinite(gespeichert.ende)) &&
+    Number.isInteger(gespeichert.eierMenge) &&
+    gespeichert.eierMenge >= 0
+  ) {
+    huehnerProduktion = {
+      status: gespeichert.status,
+      start: gespeichert.start,
+      ende: gespeichert.ende,
+      eierMenge: gespeichert.eierMenge
+    };
+  }
+}
 
 // Feldzustaende fuer die Wiederherstellung merken
 gespeicherteFelder = Array.isArray(daten.felder)
@@ -1611,12 +1868,43 @@ ladeBauernhausModell(getHofstufe());
 // Traktor passend zur Traktorstufe laden
 ladeTraktorModell(getTraktorStufe());
 
+// ========================================
+// HUEHNERPRODUKTION PRUEFEN
+// ========================================
+function pruefeHuehnerProduktion() {
+
+  if (huehnerProduktion.status !== "laeuft") return;
+
+  if (!Number.isFinite(huehnerProduktion.ende)) return;
+
+  if (Date.now() < huehnerProduktion.ende) return;
+
+  // Produktion abschliessen
+huehnerProduktion.status = "fertig";
+
+// Fertige Eier im Huehnerstall sichtbar machen
+zeigeHuehnerEier();
+// Fertig-Symbol fuer 5 Sekunden anzeigen
+zeigeHuehnerFertigSymbol();
+// Fertigen Produktionszustand speichern
+speichereSpiel();
+
+  message.textContent =
+    "🥚 Die Eier sind fertig!";
+}
 
 // ========================================
 // AUTOMATISCHE ERNTEN PRUEFEN
 // ========================================
 setInterval(() => {
   pruefeAutomatischeErnten();
+}, 500);
+
+// ========================================
+// HUEHNERPRODUKTION AUTOMATISCH PRUEFEN
+// ========================================
+setInterval(() => {
+  pruefeHuehnerProduktion();
 }, 500);
 
 // ========================================
@@ -1682,6 +1970,44 @@ if (standTreffer.length > 0) {
   return;
 }
 
+}
+
+// ========================================
+// HUEHNERSTALL ANKLICKEN
+// ========================================
+if (spielHuehnerstall) {
+
+  const stallTreffer = raycaster.intersectObject(
+    spielHuehnerstall,
+    true
+  );
+
+if (stallTreffer.length > 0) {
+
+  // Falls die Produktionszeit abgelaufen ist,
+  // zuerst den aktuellen Zustand aktualisieren
+  pruefeHuehnerProduktion();
+
+  if (huehnerProduktion.status === "bereit") {
+
+    // Huehner fuettern
+    document.getElementById("chickenDialog").style.display = "flex";
+
+  } else if (huehnerProduktion.status === "laeuft") {
+
+    // Produktion laeuft noch
+    message.textContent =
+      "🐔 Die Hühner produzieren gerade Eier!";
+
+  } else if (huehnerProduktion.status === "fertig") {
+
+    // Fertige Eier einsammeln
+    document.getElementById("eggDialog").style.display = "flex";
+
+  }
+
+  return;
+}
 }
 
   const hits = raycaster.intersectObjects(
@@ -1889,6 +2215,166 @@ document.getElementById("exitTractor").addEventListener(
 // ========================================
 // KINDGERECHTES VERKAUFSMENUE
 // ========================================
+
+// ========================================
+// HUEHNER FUETTERN
+// ========================================
+document.getElementById("feedChickens").addEventListener(
+  "click",
+  () => {
+
+    // Nur fuettern, wenn keine Produktion laeuft
+    // und keine Eier auf das Einsammeln warten
+    if (huehnerProduktion.status !== "bereit") {
+      message.textContent =
+        "🐔 Die Hühner sind noch beschäftigt!";
+      return;
+    }
+
+    const regeln = gebaeudeProduktion.huehnerstall;
+
+    // Futtervorrat pruefen
+    if (bestand(regeln.futterProdukt) < regeln.futterMenge) {
+      message.textContent =
+        "🌾 Nicht genug Weizen zum Füttern!";
+      return;
+    }
+
+    // Weizen entnehmen
+    if (!entnehmen(regeln.futterProdukt, regeln.futterMenge)) {
+      return;
+    }
+
+    // Eiermenge anhand der Stallstufe
+    const stufe = getGebaeudeStufe("huehnerstall");
+
+    const eierMenge = regeln.ertragProStufe[stufe] ?? 0;
+
+    // Produktion starten
+    const start = Date.now();
+
+    huehnerProduktion = {
+      status: "laeuft",
+      start,
+      ende: start + vorgangsZeiten.eierProduzieren,
+      eierMenge
+    };
+    // Produktionsbalken beim Fuettern starten
+registriereGebaeudeFortschritt(
+  "huehner-produktion",
+  () => spielHuehnerstall,
+  huehnerProduktion.start,
+  huehnerProduktion.ende
+);
+
+
+    // Fenster schliessen
+    document.getElementById("chickenDialog").style.display = "none";
+
+    updateHUD();
+    speichereSpiel();
+
+    message.textContent =
+      "🐔 Hühner gefüttert! Eierproduktion gestartet.";
+  }
+);
+
+// ========================================
+// HUEHNEREIER EINSAMMELN
+// ========================================
+function sammleHuehnerEier() {
+
+  // Nur fertige Eier einsammeln
+  if (huehnerProduktion.status !== "fertig") return false;
+
+  const menge = huehnerProduktion.eierMenge;
+
+  if (!Number.isInteger(menge) || menge <= 0) return false;
+
+  // Eier ins Lager legen
+  einlagern("egg", menge);
+
+  // Produktion zuruecksetzen
+  huehnerProduktion = {
+    status: "bereit",
+    start: null,
+    ende: null,
+    eierMenge: 0
+  };
+
+  // Sichtbare Eier entfernen
+  entferneHuehnerEier();
+
+  // Spielstand sichern
+  updateHUD();
+  speichereSpiel();
+
+  // Einsammelfenster schliessen
+  document.getElementById("eggDialog").style.display = "none";
+
+  message.textContent =
+    `🥚 ${menge} Eier eingesammelt!`;
+
+  return true;
+}
+
+// ========================================
+// EIER VON HAND EINSAMMELN
+// ========================================
+document.getElementById("manualCollectEggs").addEventListener(
+  "click",
+  () => {
+
+    if (huehnerProduktion.status !== "fertig") return;
+
+    // Vorhandene Einsammelfunktion verwenden
+    sammleHuehnerEier();
+
+  }
+);
+
+// ========================================
+// EIER AUTOMATISCH EINSAMMELN
+// ========================================
+document.getElementById("autoCollectEggs").addEventListener(
+  "click",
+  () => {
+
+    if (huehnerProduktion.status !== "fertig") return;
+
+    // Einsammelfenster schliessen
+    document.getElementById("eggDialog").style.display = "none";
+
+    // Automatisches Einsammeln starten
+    const start = Date.now();
+    const ende = start + vorgangsZeiten.produkteEinsammeln;
+
+    registriereGebaeudeFortschritt(
+      "huehner-einsammeln",
+      () => spielHuehnerstall,
+      start,
+      ende
+    );
+
+    message.textContent =
+      "🥚 Eier werden eingesammelt ...";
+
+    setTimeout(() => {
+      sammleHuehnerEier();
+    }, vorgangsZeiten.produkteEinsammeln);
+  }
+);
+
+// ========================================
+// HUEHNERSTALL-MENUE SCHLIESSEN
+// ========================================
+document.getElementById("closeChickenDialog").addEventListener(
+  "click",
+  () => {
+    document.getElementById("chickenDialog").style.display = "none";
+  }
+);
+
 function aktualisiereVerkaufsmenue() {
 
   const container = document.getElementById("sellProducts");
