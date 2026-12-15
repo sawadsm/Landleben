@@ -1135,8 +1135,11 @@ requestAnimationFrame(aufleuchten);
 // ========================================
 function zeigeProduktAnzeige(produkt, menge, position) {
 
-  const daten = fruchtDaten[produkt];
-  if (!daten || !position) return;
+const daten = produkt === "coins"
+  ? { symbol: "🪙" }
+  : fruchtDaten[produkt];
+
+if (!daten || !position) return;
 
   const anzeige = document.createElement("div");
 
@@ -2127,6 +2130,19 @@ function saeFrucht(field, frucht) {
 
   coins -= daten.cost;
 
+  // Saatkosten ueber dem Feld anzeigen
+const muenzPosition = new THREE.Vector3(
+  field.soil.position.x,
+  2.8,
+  field.soil.position.z
+);
+
+zeigeProduktAnzeige(
+  "coins",
+  -daten.cost,
+  muenzPosition
+);
+
   field.cropType = frucht;
   field.state = 1;
   field.harvestCompleted = false;
@@ -2341,6 +2357,8 @@ if (spielHuehnerstall) {
 
   // Eier ins Lager legen
   einlagern("egg", menge);
+  // Erfolgreiche Eierernte fuer Hofausbau zaehlen
+erfolgHinzufuegen("egg");
 
   // Produktion zuruecksetzen
   huehnerProduktion = {
@@ -3681,11 +3699,14 @@ if (kategorie === "farm") {
   }
 }
 
-  // Guthaben pruefen
-  if (coins < preis) {
-    message.textContent = "🪙 Nicht genug Münzen!";
-    return false;
-  }
+  // Guthaben inklusive Mindestreserve pruefen
+const mindestReserve = 10;
+
+if (coins - preis < mindestReserve) {
+  message.textContent =
+    "🪙 Nach dem Ausbau müssen mindestens 10 Münzen übrig bleiben!";
+  return false;
+}
 
   // Kaufpreis abziehen
   coins -= preis;

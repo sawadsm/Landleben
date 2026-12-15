@@ -11,7 +11,7 @@ export const vorgangsZeiten = {
   traktorVerbessern: 45000,
 
 automatischeErnte: {
- 1: 100,
+ 1: 40000,
  2: 30000,
  3: 20000
 },

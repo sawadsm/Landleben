@@ -136,9 +136,9 @@ zahlen.textContent =
   `${vorhandeneMuenzen.toLocaleString("de-DE")}/${benoetigteMuenzen.toLocaleString("de-DE")}`;
 
 zahlen.style.color =
-  vorhandeneMuenzen >= benoetigteMuenzen
-    ? "#222222"
-    : "#c62828";
+ vorhandeneMuenzen >= benoetigteMuenzen + 10
+ ? "#222222"
+ : "#c62828";
 
 zahlen.style.fontWeight = "bold";
 
@@ -169,8 +169,9 @@ preisAnzeige.after(hofAnzeige);
 
 // Ausbau nur bei erfuellten Voraussetzungen
 const alleErfuellt =
-  vorhandeneMuenzen >= benoetigteMuenzen &&
+  vorhandeneMuenzen >= benoetigteMuenzen + 10 &&
   hofstufeErreicht;
+
 
 buyButton.disabled = !alleErfuellt;
 
@@ -219,7 +220,7 @@ function aktualisiereAckerAnzeige() {
   const daten = acker.stufen[naechsteStufe];
 
   const muenzen = getCoins();
-  const genugMuenzen = muenzen >= daten.preis;
+  const genugMuenzen = muenzen >= daten.preis + 10;
   const hofstufe = getHofstufe();
   const hofErfuellt = hofstufe >= daten.hofstufe;
 
@@ -363,13 +364,12 @@ function aktualisiereHofAnzeige() {
   // ========================================
 
   const muenzen = getCoins();
-
-  zeigeVoraussetzung(
-    "🪙 Münzen",
-    muenzen.toLocaleString("de-DE"),
-    daten.preis.toLocaleString("de-DE"),
-    muenzen >= daten.preis
-  );
+zeigeVoraussetzung(
+ "🪙 Münzen",
+ muenzen.toLocaleString("de-DE"),
+ daten.preis.toLocaleString("de-DE"),
+ muenzen >= daten.preis + 10
+);
 
   // ========================================
   // ERFOLGREICHE ERNTEN
