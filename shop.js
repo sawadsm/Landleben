@@ -52,6 +52,12 @@ export function initShop(kaufen, getCoins) {
 
   const tractorShop = document.getElementById("tractorShop");
   const farmShop = document.getElementById("farmShop");
+
+  // Hühnerstall-Kaufmenü
+const chickenShop = document.getElementById("chickenShop");
+const buyChickenButton = document.getElementById("buyChickenUpgrade");
+const backFromChicken = document.getElementById("backFromChicken");
+
   // Acker-Untermenue
 const fieldShop = document.getElementById("fieldShop");
 const backFromField = document.getElementById("backFromField");
@@ -447,6 +453,87 @@ kaufButton.textContent = alleErfuellt
   : "🔒 Voraussetzungen fehlen";
 }
 
+// ========================================
+// HUEHNERSTALL-KAUFANZEIGE
+// ========================================
+function aktualisiereHuehnerstallAnzeige() {
+
+  const stufe = getGebaeudeStufe("huehnerstall");
+  const naechsteStufe = stufe + 1;
+  const daten = ausbauDaten.huehnerstall;
+
+  document.getElementById("chickenCurrentLevel").textContent =
+    `Aktuelle Stufe: ${stufe} ⭐`;
+
+  // Laufende Baustelle
+  if (istBaustelleAktiv("huehnerstall")) {
+    buyChickenButton.disabled = true;
+    buyChickenButton.textContent = "⏳ Bau läuft";
+    return;
+  }
+
+  // Maximale Stufe erreicht
+  if (naechsteStufe > daten.maxStufe) {
+    buyChickenButton.disabled = true;
+    buyChickenButton.textContent = "✅ Maximale Stufe erreicht";
+    return;
+  }
+
+  const ausbau = daten.stufen[naechsteStufe];
+
+  // Noch nicht festgelegte Ausbaukosten
+  if (!Number.isFinite(ausbau.preis)) {
+    buyChickenButton.disabled = true;
+    buyChickenButton.textContent = "🔒 Noch nicht verfügbar";
+    return;
+  }
+
+  const muenzen = getCoins();
+  const hofstufe = getHofstufe();
+
+  const genugMuenzen = muenzen >= ausbau.preis + 10;
+  const hofErfuellt = hofstufe >= ausbau.hofstufe;
+
+  function setzeAnzeige(id, bezeichnung, vorhanden, benoetigt, erfuellt) {
+    const element = document.getElementById(id);
+    element.replaceChildren();
+
+    const name = document.createElement("span");
+    name.textContent = `${bezeichnung}: `;
+
+    const zahlen = document.createElement("span");
+    zahlen.textContent = `${vorhanden}/${benoetigt}`;
+    zahlen.style.color = erfuellt ? "#222222" : "#c62828";
+    zahlen.style.fontWeight = "bold";
+
+    element.append(name, zahlen);
+  }
+
+  setzeAnzeige(
+    "chickenUpgradePrice",
+    "🪙 Münzen",
+    muenzen.toLocaleString("de-DE"),
+    ausbau.preis.toLocaleString("de-DE"),
+    genugMuenzen
+  );
+
+  setzeAnzeige(
+    "chickenRequiredFarm",
+    "🏡 Hofstufe",
+    hofstufe,
+    ausbau.hofstufe,
+    hofErfuellt
+  );
+
+  const alleErfuellt = genugMuenzen && hofErfuellt;
+
+  buyChickenButton.disabled = !alleErfuellt;
+
+  buyChickenButton.textContent = alleErfuellt
+    ? (stufe === 0 ? "🐔 Hühnerstall bauen" : "🐔 Hühnerstall verbessern")
+    : "🔒 Voraussetzungen fehlen";
+}
+
   // ========================================
   // KATEGORIEN OEFFNEN
   // ========================================
@@ -487,6 +574,18 @@ if (kategorie === "field") {
 
       return;
     }
+    // ========================================
+// HUEHNERSTALL-KAUFMENUE OEFFNEN
+// ========================================
+if (kategorie === "chicken") {
+  aktualisiereHuehnerstallAnzeige();
+
+  hauptmenue.style.display = "none";
+  chickenShop.style.display = "block";
+  closeShop.style.display = "none";
+
+  return;
+}
 
     console.log(
       "Kategorie wird vorbereitet:",
