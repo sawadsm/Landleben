@@ -1454,6 +1454,50 @@ for (const feld of ackerPositionen) {
   }
 }
 
+// ========================================
+// HUEHNERSTALLBAU ABSCHLIESSEN
+// ========================================
+if (id === "huehnerstall") {
+
+  // Baustellengrafik entfernen
+  entferneBaustelleGrafik("huehnerstall", scene);
+
+  // Baustellenkollision entfernen
+  hindernisEntfernen("baustelle-huehnerstall");
+
+  // Bauzone wieder freigeben
+  sperrflaecheEntfernen("huehnerstall-baustelle");
+
+  const aktuelleStufe =
+    getGebaeudeStufe("huehnerstall");
+
+  const naechsteStufe = aktuelleStufe + 1;
+
+  if (
+    naechsteStufe <=
+    ausbauDaten.huehnerstall.maxStufe
+  ) {
+
+    if (
+      setGebaeudeStufe(
+        "huehnerstall",
+        naechsteStufe
+      )
+    ) {
+
+      // Stallmodell nach Neubau laden
+      if (aktuelleStufe === 0) {
+        ladeHuehnerstallModell(naechsteStufe);
+      }
+
+      console.log(
+        "Hühnerstall fertig. Stufe:",
+        naechsteStufe
+      );
+    }
+  }
+}
+
     // Abgeschlossene Baustelle entfernen
     beendeBaustelle(id);
 
@@ -1610,6 +1654,45 @@ const ackerBaustellenObjekt = zeigeBaustelle(
   );
 }
 
+// =====================================
+// HUEHNERSTALLBAUSTELLE
+// =====================================
+const huehnerBaustelle = getBaustelle("huehnerstall");
+
+if (huehnerBaustelle) {
+
+  // Bauzone waehrend des Baus sperren
+  sperrflaecheHinzufuegen(
+    "huehnerstall-baustelle",
+    bauzonen.huehnerstall.position,
+    bauzonen.huehnerstall.groesse,
+    0.3
+  );
+
+  // Baustellengrafik anzeigen
+  const baustellenObjekt = zeigeBaustelle(
+    "huehnerstall",
+    scene,
+    bauzonen.huehnerstall.position
+  );
+
+  // Baustelle als Hindernis registrieren
+  if (baustellenObjekt) {
+    hindernisHinzufuegen(
+      "baustelle-huehnerstall",
+      baustellenObjekt,
+      0.5
+    );
+  }
+
+  // Fortschrittsbalken ueber der Baustelle
+  registriereGebaeudeFortschritt(
+    "huehnerstall",
+    () => baustellenObjekt,
+    huehnerBaustelle.start,
+    huehnerBaustelle.ende
+  );
+}
 
   // =====================================
   // SPIELSTAND SOFORT SPEICHERN
@@ -1890,6 +1973,47 @@ if (gespeicherteAckerBaustelle) {
     ),
     gespeicherteAckerBaustelle.start,
     gespeicherteAckerBaustelle.ende
+  );
+}
+
+// ========================================
+// HUEHNERSTALLBAUSTELLE NACH NEUSTART
+// ========================================
+const gespeicherteHuehnerBaustelle =
+  getBaustelle("huehnerstall");
+
+if (gespeicherteHuehnerBaustelle) {
+
+  // Bauzone sperren
+  sperrflaecheHinzufuegen(
+    "huehnerstall-baustelle",
+    bauzonen.huehnerstall.position,
+    bauzonen.huehnerstall.groesse,
+    0.3
+  );
+
+  // Baustellengrafik wiederherstellen
+  const baustellenObjekt = zeigeBaustelle(
+    "huehnerstall",
+    scene,
+    bauzonen.huehnerstall.position
+  );
+
+  // Baustelle als Hindernis registrieren
+  if (baustellenObjekt) {
+    hindernisHinzufuegen(
+      "baustelle-huehnerstall",
+      baustellenObjekt,
+      0.5
+    );
+  }
+
+  // Fortschrittsbalken wiederherstellen
+  registriereGebaeudeFortschritt(
+    "huehnerstall",
+    () => baustellenObjekt,
+    gespeicherteHuehnerBaustelle.start,
+    gespeicherteHuehnerBaustelle.ende
   );
 }
 

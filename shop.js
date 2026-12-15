@@ -602,11 +602,15 @@ if (kategorie === "chicken") {
     tractorShop.style.display = "none";
     farmShop.style.display = "none";
     fieldShop.style.display = "none";
-
+chickenShop.style.display = "none";
     hauptmenue.style.display = "flex";
     closeShop.style.display = "block";
   }
 
+// ========================================
+// HUEHNERSTALL - ZURUECK
+// ========================================
+backFromChicken.addEventListener("click", zurueck);
 
 // ========================================
 // TRAKTORVERBESSERUNG STARTEN
@@ -684,6 +688,86 @@ if (getHofstufe() < benoetigteHofstufe) {
 
   document.getElementById("message").textContent =
     "🚜 Traktorverbesserung gestartet!";
+});
+
+// ========================================
+// HUEHNERSTALL - BAUZEIT
+// ========================================
+function getHuehnerstallBauzeit() {
+  const stufe = getGebaeudeStufe("huehnerstall");
+
+  return stufe === 0
+    ? vorgangsZeiten.gebaeudeBauen
+    : vorgangsZeiten.gebaeudeVerbessern;
+}
+
+// ========================================
+// HUEHNERSTALL BAUEN UND VERBESSERN
+// ========================================
+buyChickenButton.addEventListener("click", () => {
+
+  const stufe = getGebaeudeStufe("huehnerstall");
+  const naechsteStufe = stufe + 1;
+  const stall = ausbauDaten.huehnerstall;
+
+  if (naechsteStufe > stall.maxStufe) return;
+  if (istBaustelleAktiv("huehnerstall")) return;
+
+  const daten = stall.stufen[naechsteStufe];
+
+  // Nicht festgelegte Ausbaupreise sperren
+  if (!Number.isFinite(daten.preis)) return;
+
+  // Hofstufe pruefen
+  if (getHofstufe() < daten.hofstufe) {
+    document.getElementById("message").textContent =
+      `🏡 Erst Hofstufe ${daten.hofstufe} erreichen!`;
+    return;
+  }
+
+  // 10 Muenzen Reserve
+  if (getCoins() < daten.preis + 10) {
+    document.getElementById("message").textContent =
+      "🪙 Nicht genug Münzen inklusive Reserve!";
+    return;
+  }
+
+  // Baustelle starten
+  const gestartet = starteBaustelle(
+    "huehnerstall",
+    getHuehnerstallBauzeit()
+  );
+
+  if (!gestartet) return;
+
+  // Kaufpreis abbuchen
+  if (!kaufFunktion ||
+      !kaufFunktion(daten.preis, "chicken")) {
+
+    beendeBaustelle("huehnerstall");
+    return;
+  }
+
+  // Baustelle und Muenzen speichern
+  window.dispatchEvent(
+    new Event("landlife:speichern")
+  );
+
+  const baustelle = getBaustelle("huehnerstall");
+
+  // Kaufmenue schliessen
+  zurueck();
+  shopDialog.style.display = "none";
+
+  // Fortschrittsfenster anzeigen
+  zeigeFortschritt(
+    "🐔 Hühnerstall wird gebaut ...",
+    baustelle.start,
+    baustelle.ende
+  );
+
+  document.getElementById("message").textContent =
+    "🐔 Hühnerstallbau gestartet!";
 });
 
   // ========================================
