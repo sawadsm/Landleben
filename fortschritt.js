@@ -10,11 +10,11 @@ export const vorgangsZeiten = {
   hofVerbessern: 45000,
   traktorVerbessern: 45000,
 
-  automatischeErnte: {
-    1: 30000,
-    2: 20000,
-    3: 15000
-  },
+automatischeErnte: {
+ 1: 100,
+ 2: 30000,
+ 3: 20000
+},
 
   eierProduzieren: 60000,
   milchProduzieren: 90000,

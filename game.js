@@ -45,10 +45,11 @@ import {
   alleBestaende
 } from "./lager.js";
 import {
-  initFortschrittsAnzeige,
-  zeigeFortschritt,
-  aktualisiereGebaeudeBalken,
-  registriereGebaeudeFortschritt
+ vorgangsZeiten,
+ initFortschrittsAnzeige,
+ zeigeFortschritt,
+ aktualisiereGebaeudeBalken,
+ registriereGebaeudeFortschritt
 } from "./fortschritt.js";
 import {
   alleBaustellen,
@@ -303,6 +304,8 @@ function ladeBauernhausModell(stufe) {
 
 
 // Echtes 3D-Huehnerstallmodell laden
+let spielHuehnerstall = null;
+
 const stallLoader = new GLTFLoader();
 
 stallLoader.load(
@@ -329,6 +332,8 @@ stallLoader.load(
     );
 
     scene.add(stall);
+    // Huehnerstall fuer Klickerkennung merken
+spielHuehnerstall = stall;
 hindernisHinzufuegen("huehnerstall", stall, 0.3);
     console.log("Huehnerstall erfolgreich geladen!");
   },
@@ -341,6 +346,8 @@ hindernisHinzufuegen("huehnerstall", stall, 0.3);
 );
 
 // Echtes 3D-Verkaufsstandmodell laden
+let spielVerkaufsstand = null;
+
 const verkaufLoader = new GLTFLoader();
 
 verkaufLoader.load(
@@ -367,6 +374,10 @@ verkaufLoader.load(
 );
 
     scene.add(stand);
+
+    // Verkaufsstand fuer Klickerkennung merken
+spielVerkaufsstand = stand;
+
 // Verkaufsstand automatisch als Hindernis registrieren
 hindernisHinzufuegen("verkaufsstand", stand, 0.3);
     console.log("Verkaufsstand erfolgreich geladen!");
@@ -721,6 +732,7 @@ function erstellePflanze(frucht) {
 // ========================================
 // FELDER ERSTELLEN
 // ========================================
+let gespeicherteFelder = [];
 
 function createField(x, z) {
 
@@ -732,19 +744,247 @@ function createField(x, z) {
 
   createFurrows(x, z);
 
-  const field = {
-    id: fields.length + 1,
-    soil,
-    crops: [],
-    state: 0,
-    cropType: null,
-    harvestCompleted: false
-  };
+const id = fields.length + 1;
+
+const gespeichert = gespeicherteFelder.find(
+ f => f.id === id
+);
+
+const field = {
+ id,
+ soil,
+ crops: [],
+ state: gespeichert?.state ?? 0,
+ cropType: gespeichert?.cropType ?? null,
+growthStart: gespeichert?.growthStart ?? null,
+growthEnd: gespeichert?.growthEnd ?? null,
+harvestCompleted: gespeichert?.harvestCompleted ?? false,
+
+// Automatische Ernte wiederherstellen
+autoHarvestStart: gespeichert?.autoHarvestStart ?? null,
+autoHarvestEnd: gespeichert?.autoHarvestEnd ?? null
+};
 
   soil.userData.field = field;
   fields.push(field);
 }
 
+// ========================================
+// ERNTEREIFE ANZEIGEN
+// ========================================
+function aktualisiereErnteAnzeige(field) {
+
+ if (!field.ernteAnzeige) {
+
+   const canvas = document.createElement("canvas");
+   canvas.width = 128;
+   canvas.height = 128;
+
+   const ctx = canvas.getContext("2d");
+
+   // Gruener Kreis
+   ctx.fillStyle = "#00FF00";
+   ctx.beginPath();
+   ctx.arc(64, 64, 48, 0, Math.PI * 2);
+   ctx.fill();
+
+   // Weisses Haekchen
+   ctx.strokeStyle = "#ffffff";
+   ctx.lineWidth = 12;
+   ctx.lineCap = "round";
+   ctx.lineJoin = "round";
+
+   ctx.beginPath();
+   ctx.moveTo(38, 65);
+   ctx.lineTo(56, 82);
+   ctx.lineTo(91, 45);
+   ctx.stroke();
+
+   const texture = new THREE.CanvasTexture(canvas);
+
+   const material = new THREE.SpriteMaterial({
+     map: texture,
+     transparent: true,
+     depthTest: false
+   });
+
+   const sprite = new THREE.Sprite(material);
+
+   sprite.position.set(
+     field.soil.position.x,
+     2.8,
+     field.soil.position.z
+   );
+
+   sprite.scale.set(0.65, 0.65, 1);
+
+   scene.add(sprite);
+
+   field.ernteAnzeige = sprite;
+ }
+
+// Nur bei Erntereife anzeigen
+field.ernteAnzeige.visible = field.state === 2;
+
+// Nach insgesamt 5 Sekunden sanft ausblenden
+if (field.ernteAnzeige.visible) {
+
+  clearTimeout(field.ernteAnzeigeTimer);
+
+  field.ernteAnzeige.material.opacity = 1;
+  // ========================================
+// KURZES AUFLEUCHTEN BEIM ERSCHEINEN
+// ========================================
+const anzeige = field.ernteAnzeige;
+const startLeuchten = performance.now();
+
+function aufleuchten(zeit) {
+
+  if (!anzeige.visible) return;
+
+  const fortschritt = Math.min(
+    (zeit - startLeuchten) / 300,
+    1
+  );
+
+  // Kurzer Groessenimpuls
+  const impuls = Math.sin(fortschritt * Math.PI);
+
+  const groesse = 0.65 + impuls * 0.3;
+
+  anzeige.scale.set(groesse, groesse, 1);
+
+  if (fortschritt < 1) {
+    requestAnimationFrame(aufleuchten);
+  } else {
+    anzeige.scale.set(0.65, 0.65, 1);
+  }
+}
+
+requestAnimationFrame(aufleuchten);
+
+  field.ernteAnzeigeTimer = setTimeout(() => {
+
+    const start = performance.now();
+    const dauer = 1000;
+
+    function ausblenden(zeit) {
+
+      const fortschritt = Math.min(
+        (zeit - start) / dauer,
+        1
+      );
+
+      // Sanfter Uebergang
+      const weich = fortschritt * fortschritt *
+        (3 - 2 * fortschritt);
+
+      field.ernteAnzeige.material.opacity = 1 - weich;
+
+      if (fortschritt < 1) {
+        requestAnimationFrame(ausblenden);
+      } else {
+        field.ernteAnzeige.visible = false;
+      }
+    }
+
+    requestAnimationFrame(ausblenden);
+
+  }, 4000);
+}
+}
+
+// ========================================
+// ERNTEERFOLG ANZEIGEN
+// ========================================
+// ========================================
+// ERNTEERFOLG ANZEIGEN - HTML
+// ========================================
+function zeigeErnteErfolg(field) {
+  const daten = fruchtDaten[field.cropType];
+  if (!daten) return;
+
+  const anzeige = document.createElement("div");
+
+  anzeige.style.cssText = `
+    position: fixed;
+    pointer-events: none;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.65);
+    color: #000000;
+    padding: 10px 18px;
+    border-radius: 14px;
+    font: bold 24px Arial, sans-serif;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    transform-origin: center;
+    opacity: 1;
+  `;
+
+  const menge = document.createElement("span");
+  menge.textContent = `+${daten.reward} `;
+
+  const symbol = document.createElement("span");
+  symbol.textContent = daten.symbol;
+  symbol.style.fontFamily =
+    '"Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+
+  anzeige.append(menge, symbol);
+  document.body.appendChild(anzeige);
+
+  const position = new THREE.Vector3(
+    field.soil.position.x,
+    2.8,
+    field.soil.position.z
+  );
+
+  const start = performance.now();
+
+  function animieren(zeit) {
+    const vergangen = zeit - start;
+
+    // Position ueber dem Feld aktualisieren
+    const bildPosition = position.clone().project(camera);
+
+    const x = (bildPosition.x * 0.5 + 0.5) *
+      window.innerWidth;
+
+    const y = (-bildPosition.y * 0.5 + 0.5) *
+      window.innerHeight;
+
+    anzeige.style.left = `${x}px`;
+    anzeige.style.top = `${y}px`;
+
+    // Kurzer Groessenimpuls
+    const impuls = vergangen < 300
+      ? Math.sin((vergangen / 300) * Math.PI)
+      : 0;
+
+    anzeige.style.transform =
+      `translate(-50%, -50%) scale(${1 + impuls * 0.25})`;
+
+    // Sanftes Ausblenden
+    if (vergangen >= 4000) {
+      const fortschritt = Math.min(
+        (vergangen - 4000) / 1000,
+        1
+      );
+
+      const weich = fortschritt * fortschritt *
+        (3 - 2 * fortschritt);
+
+      anzeige.style.opacity = 1 - weich;
+    }
+
+    if (vergangen < 5000) {
+      requestAnimationFrame(animieren);
+    } else {
+      anzeige.remove();
+    }
+  }
+
+  requestAnimationFrame(animieren);
+}
 
 // Pflanzen fuer ein Feld vorbereiten
 function setzeFeldpflanzen(field, frucht) {
@@ -810,7 +1050,7 @@ function aktualisiereAckerfelder() {
 // ========================================
 
 // Spielwerte
-let coins = 250;
+let coins = 25000;
 let wheat = 0;
 let potatoes = 0;
 let corn = 0;
@@ -975,6 +1215,19 @@ setInterval(pruefeFertigeBaustellen, 1000);
 function speichereSpiel() {
 
 const daten = {
+  // Zustaende aller Ackerfelder
+felder: fields.map(field => ({
+  id: field.id,
+  state: field.state,
+  cropType: field.cropType,
+  growthStart: field.growthStart ?? null,
+  growthEnd: field.growthEnd ?? null,
+  harvestCompleted: field.harvestCompleted,
+autoHarvestStart: field.autoHarvestStart ?? null,
+autoHarvestEnd: field.autoHarvestEnd ?? null
+
+  
+})),
   coins: coins,
   lager: alleBestaende(),
   erfolge: alleErfolge(),
@@ -1113,6 +1366,9 @@ const ackerBaustellenObjekt = zeigeBaustelle(
 // SPIELSTAND AUTOMATISCH LADEN
 // ========================================
 
+// Gespeicherte Feldzustaende
+
+
 function ladeSpiel() {
 
   const daten = spielstandLaden();
@@ -1181,16 +1437,76 @@ if (daten.baustellen) {
   baustellenLaden(daten.baustellen);
 }
 
+// Feldzustaende fuer die Wiederherstellung merken
+gespeicherteFelder = Array.isArray(daten.felder)
+  ? daten.felder
+  : [];
+
 updateHUD();
 console.log("Spielstand erfolgreich geladen!");
 }
 
 // Beim Spielstart gespeicherte Daten laden
 // Spielstand wiederherstellen
-ladeSpiel();
 
+ladeSpiel();
 // Freigeschaltete Ackerfelder wiederherstellen
 aktualisiereAckerfelder();
+// ========================================
+// GESPEICHERTE PFLANZEN WIEDERHERSTELLEN
+// ========================================
+fields.forEach(field => {
+
+ if (!field.cropType || field.state === 0) return;
+
+ // Pflanzen erneut erstellen
+ setzeFeldpflanzen(field, field.cropType);
+
+ if (field.state === 1) {
+
+   // Wachstum an gespeicherter Stelle fortsetzen
+   starteFeldwachstum(field);
+
+ } else if (field.state === 2 || field.state === 3) {
+
+   // Erntereife Pflanzen vollständig anzeigen
+   field.crops.forEach(crop => {
+     crop.visible = true;
+     crop.scale.setScalar(
+       crop.userData.heightVariation || 1
+     );
+   });
+
+ }
+
+});
+// ========================================
+// AUTOMATISCHE ERNTEN WIEDERHERSTELLEN
+// ========================================
+fields.forEach(field => {
+
+  if (field.state !== 3) return;
+
+  if (
+    !Number.isFinite(field.autoHarvestStart) ||
+    !Number.isFinite(field.autoHarvestEnd)
+  ) return;
+
+  // Laufenden Fortschrittsbalken wiederherstellen
+  if (Date.now() < field.autoHarvestEnd) {
+
+    registriereGebaeudeFortschritt(
+      `auto-ernte-${field.id}`,
+      () => field.soil,
+      field.autoHarvestStart,
+      field.autoHarvestEnd
+    );
+  }
+
+});
+
+// Bereits abgelaufene Ernten abschliessen
+pruefeAutomatischeErnten();
 
 // Bereits fertige Bauarbeiten abschliessen
 pruefeFertigeBaustellen();
@@ -1296,10 +1612,12 @@ ladeBauernhausModell(getHofstufe());
 ladeTraktorModell(getTraktorStufe());
 
 
-// Spielstand alle 10 Sekunden sichern
+// ========================================
+// AUTOMATISCHE ERNTEN PRUEFEN
+// ========================================
 setInterval(() => {
-  speichereSpiel();
-}, 10000);
+  pruefeAutomatischeErnten();
+}, 500);
 
 // ========================================
 // FELDER ANTIPPEN UND FRUCHT AUSWAEHLEN
@@ -1314,7 +1632,7 @@ const pointer = new THREE.Vector2();
 // Leeres Feld antippen
 renderer.domElement.addEventListener("pointerup", (event) => {
 
-  if (moved || ernteModus || traktorAktiv) return;
+if (moved || ernteModus) return;
 
   const rect = renderer.domElement.getBoundingClientRect();
 
@@ -1325,6 +1643,46 @@ renderer.domElement.addEventListener("pointerup", (event) => {
     -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
   raycaster.setFromCamera(pointer, camera);
+  // ========================================
+// BAUERNHAUS ANKLICKEN
+// ========================================
+if (spielBauernhaus) {
+
+  const hausTreffer = raycaster.intersectObject(
+    spielBauernhaus,
+    true
+  );
+
+  if (hausTreffer.length > 0) {
+
+    // Vorhandenes Kaufmenue oeffnen
+    window.build();
+
+    return;
+  }
+}
+
+// ========================================
+// VERKAUFSSTAND ANKLICKEN
+// ========================================
+if (spielVerkaufsstand) {
+  const standTreffer = raycaster.intersectObject(
+    spielVerkaufsstand,
+    true
+  );
+
+if (standTreffer.length > 0) {
+
+  // Aktuelle Produkte und Lagerbestaende anzeigen
+  aktualisiereVerkaufsmenue();
+
+  // Verkaufsfenster oeffnen
+  document.getElementById("sellDialog").style.display = "flex";
+
+  return;
+}
+
+}
 
   const hits = raycaster.intersectObjects(
     fields.map(field => field.soil)
@@ -1360,6 +1718,57 @@ renderer.domElement.addEventListener("pointerup", (event) => {
 // FRUCHT AUSSAEEN
 // ========================================
 
+// ========================================
+// FELDWACHSTUM FORTSETZEN
+// ========================================
+
+function starteFeldwachstum(field) {
+
+  const daten = fruchtDaten[field.cropType];
+
+  if (!daten || !field.growthStart) return;
+
+  function grow() {
+
+    if (field.state !== 1) return;
+
+    const progress = Math.max(0, Math.min(
+      (Date.now() - field.growthStart) / daten.duration,
+      1
+    ));
+
+    field.crops.forEach(crop => {
+
+      const variation =
+        crop.userData.heightVariation || 1;
+
+      crop.visible = true;
+
+      crop.scale.setScalar(
+        (0.15 + progress * 0.85) * variation
+      );
+    });
+
+    if (progress < 1) {
+      requestAnimationFrame(grow);
+} else {
+ field.state = 2;
+
+ // Gruenes Haekchen anzeigen
+ aktualisiereErnteAnzeige(field);
+
+ message.textContent =
+ daten.symbol + " " + daten.name +
+ " ist erntereif!";
+
+ // Erntereife sofort speichern
+ speichereSpiel();
+}
+  }
+
+  requestAnimationFrame(grow);
+}
+
 function saeFrucht(field, frucht) {
 
   const daten = fruchtDaten[frucht];
@@ -1388,44 +1797,16 @@ function saeFrucht(field, frucht) {
   message.textContent =
     daten.symbol + " " + daten.name + " wächst ...";
 
-  const startTime = performance.now();
+// Wachstumszeiten fuer den Spielstand merken
+field.growthStart = Date.now();
+field.growthEnd = field.growthStart + daten.duration;
 
-  function grow(now) {
+// Gemeinsame Wachstumsfunktion starten
+starteFeldwachstum(field);
 
-    if (field.state !== 1) return;
-
-    const progress = Math.min(
-      (now - startTime) / daten.duration,
-      1
-    );
-
-    field.crops.forEach(crop => {
-
-      const variation =
-        crop.userData.heightVariation || 1;
-
-      crop.scale.setScalar(
-        (0.15 + progress * 0.85) * variation
-      );
-    });
-
-    if (progress < 1) {
-
-      requestAnimationFrame(grow);
-
-    } else {
-
-      field.state = 2;
-
-      message.textContent =
-        daten.symbol + " " + daten.name +
-        " ist erntereif!";
-    }
-  }
-
-  requestAnimationFrame(grow);
+// Aussaat und Wachstumsbeginn sofort speichern
+speichereSpiel();
 }
-
 
 // ========================================
 // AUSWAHLFENSTER BEDIENEN
@@ -1499,6 +1880,143 @@ document.getElementById("exitTractor").addEventListener(
     document.getElementById("tractorControls").style.display = "none";
 
     message.textContent = "Traktor abgestellt.";
+  }
+);
+
+// ========================================
+// VERKAUFSMENUE MIT PRODUKTEN FUELLEN
+// ========================================
+// ========================================
+// KINDGERECHTES VERKAUFSMENUE
+// ========================================
+function aktualisiereVerkaufsmenue() {
+
+  const container = document.getElementById("sellProducts");
+  container.innerHTML = "";
+
+  // Tabellenueberschrift
+  const kopf = document.createElement("div");
+
+  kopf.style.cssText = `
+    display: grid;
+    grid-template-columns: 1.2fr 0.7fr 0.9fr 1.1fr;
+    gap: 6px;
+    padding: 10px 6px;
+    font-weight: bold;
+    font-size: 14px;
+    text-align: center;
+    color: #365b35;
+  `;
+
+  kopf.innerHTML = `
+    <span>🌱</span>
+    <span>📦</span>
+    <span>🪙</span>
+    <span>🏪</span>
+  `;
+
+  container.appendChild(kopf);
+
+  for (const [frucht, daten] of Object.entries(fruchtDaten)) {
+
+const menge = bestand(frucht);
+
+// Nur Produkte mit gueltigem Verkaufspreis
+const verkaufbar =
+  typeof daten.price === "number" &&
+  Number.isFinite(daten.price) &&
+  daten.price > 0;
+
+const erloes = verkaufbar
+  ? menge * daten.price
+  : 0;
+
+    const zeile = document.createElement("div");
+
+    zeile.style.cssText = `
+      display: grid;
+      grid-template-columns: 1.2fr 0.7fr 0.9fr 1.1fr;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 6px;
+      margin-bottom: 8px;
+      background: #e8f5df;
+      border: 2px solid #b7d8a8;
+      border-radius: 14px;
+      text-align: center;
+    `;
+
+    const produkt = document.createElement("div");
+
+    produkt.innerHTML = `
+      <div style="font-size:32px">${daten.symbol}</div>
+      <div style="font-size:12px;font-weight:bold">
+        ${daten.name}
+      </div>
+    `;
+
+    const lager = document.createElement("div");
+    lager.textContent = menge;
+    lager.style.cssText = `
+      font-size: 22px;
+      font-weight: bold;
+    `;
+
+    const geld = document.createElement("div");
+    geld.textContent = erloes;
+    geld.style.cssText = `
+      font-size: 20px;
+      font-weight: bold;
+      color: #a66b00;
+    `;
+
+    const button = document.createElement("button");
+
+    button.textContent = "Verkaufen";
+    button.disabled = menge <= 0 || !verkaufbar;
+
+    button.style.cssText = `
+      padding: 10px 5px;
+      border-radius: 12px;
+      border: none;
+      background: ${menge > 0 && verkaufbar ? "#65c653" : "#cccccc"};
+color: ${menge > 0 && verkaufbar ? "#ffffff" : "#666666"};
+      font-weight: bold;
+      cursor: ${menge > 0 ? "pointer" : "default"};
+      font-size: 12px;
+    `;
+
+    button.addEventListener("click", () => {
+
+      const aktuelleMenge = bestand(frucht);
+
+if (!verkaufbar || aktuelleMenge <= 0) return;
+
+      const gesamtErloes = aktuelleMenge * daten.price;
+
+      entnehmen(frucht, aktuelleMenge);
+      coins += gesamtErloes;
+
+      updateHUD();
+      speichereSpiel();
+
+      message.textContent =
+        `${daten.symbol} Verkauft! +${gesamtErloes} Coins`;
+
+      aktualisiereVerkaufsmenue();
+    });
+
+    zeile.append(produkt, lager, geld, button);
+    container.appendChild(zeile);
+  }
+}
+
+
+// Verkaufsfenster schliessen
+document.getElementById("closeSellDialog").addEventListener(
+  "click",
+  () => {
+    document.getElementById("sellDialog").style.display = "none";
   }
 );
 
@@ -1892,8 +2410,18 @@ function canDriveTo(x, z) {
 // ========================================
 
 function updateTractor(delta) {
+ if (!traktorAktiv || !spielTraktor) return;
 
-  if (!traktorAktiv || !spielTraktor) return;
+ // Traktor stoppen, solange die Erntefrage offen ist
+ if (document.getElementById("fieldDialog").style.display === "flex") {
+   joystickInput.x = 0;
+   joystickInput.y = 0;
+
+   document.getElementById("joystickKnob").style.transform =
+     "translate(0px, 0px)";
+
+   return;
+ }
 
   const inputX = joystickInput.x;
   const inputY = joystickInput.y;
@@ -2176,6 +2704,42 @@ document.getElementById("fieldDialogTitle").textContent =
   document.getElementById("fieldDialog").style.display = "flex";
 }
 
+// ========================================
+// MANUELLE ERNTE UEBER FELDAUSWAHL
+// ========================================
+document.getElementById("manualHarvest").addEventListener(
+  "click",
+  () => {
+
+    const field = ausgewaehltesFeld;
+
+    if (!field || field.state !== 2) return;
+
+    // Traktor muss vorhanden sein,
+// aber nicht vorher aktiviert oder am Feld stehen
+if (!spielTraktor) {
+  message.textContent =
+    "🚜 Traktor wird noch geladen!";
+  return;
+}
+
+// Traktorsteuerung automatisch aktivieren
+traktorAktiv = true;
+document.getElementById("tractorControls").style.display = "flex";
+
+    // Auswahlfenster schliessen
+    document.getElementById("harvestChoice").style.display = "none";
+
+    ausgewaehltesFeld = null;
+
+    // Feld fuer die bestehende Erntelogik uebernehmen
+    erkanntesFeld = field;
+    ernteVorbereitung = true;
+
+    // Vorhandene manuelle Ernte starten
+    starteErnteAnsicht(field);
+  }
+);
 
 // ========================================
 // ERNTEFRAGE BEANTWORTEN
@@ -2339,23 +2903,26 @@ document.getElementById("harvestProgressFill").style.width =
   document.getElementById("joystickKnob").style.transform =
     "translate(0px, 0px)";
 
-// Traktor zur gespeicherten Hofposition zurueckbringen
-if (spielTraktor && gespeicherteTraktorHofPosition) {
+// Traktor auf das bearbeitete Feld zurueckbringen
+if (spielTraktor && aktuellesErntefeld) {
 
-  // Nur die horizontale Position wiederherstellen
-  spielTraktor.position.x = gespeicherteTraktorHofPosition.x;
-  spielTraktor.position.z = gespeicherteTraktorHofPosition.z;
+  // Position des bearbeiteten Feldes
+  spielTraktor.position.x =
+    aktuellesErntefeld.soil.position.x;
 
-  // Aktuelle Modellunterkante auf Bodenhoehe setzen
+  spielTraktor.position.z =
+    aktuellesErntefeld.soil.position.z;
+
+  // Modellunterkante auf Bodenhoehe setzen
   spielTraktor.updateMatrixWorld(true);
 
   const bounds = new THREE.Box3().setFromObject(spielTraktor);
 
   spielTraktor.position.y -= bounds.min.y;
-
-  // Gespeicherte Position zuruecksetzen
-  gespeicherteTraktorHofPosition = null;
 }
+
+// Alte gespeicherte Hofposition nicht mehr benoetigt
+gespeicherteTraktorHofPosition = null;
 
   // Grosses Feld ausblenden
   ernteBereich.visible = false;
@@ -2413,6 +2980,45 @@ document.getElementById("harvestContinue").addEventListener(
 // ========================================
 
 // Universelle Erntegutschrift
+// ========================================
+// AUTOMATISCHE ERNTE ABSCHLIESSEN
+// ========================================
+function pruefeAutomatischeErnten() {
+
+  fields.forEach(field => {
+
+    if (field.state !== 3) return;
+
+    if (!Number.isFinite(field.autoHarvestEnd)) return;
+
+    if (Date.now() < field.autoHarvestEnd) return;
+
+    // Feld sofort sperren, damit keine doppelte
+    // Gutschrift innerhalb dieses Durchlaufs erfolgt
+    field.state = 0;
+
+    // Erntegut gutschreiben
+    gutschriftErnte(field);
+
+    // Erntebelohnung ueber dem Feld anzeigen
+zeigeErnteErfolg(field);
+
+    field.harvestCompleted = true;
+    field.autoHarvestStart = null;
+    field.autoHarvestEnd = null;
+
+    // Pflanzen ausblenden
+    field.crops.forEach(crop => {
+      crop.visible = false;
+    });
+
+    // Spielstand sichern
+    speichereSpiel();
+
+    message.textContent =
+      "🌾 Automatische Ernte abgeschlossen!";
+  });
+}
 function gutschriftErnte(field) {
 
   const frucht = field.cropType || "wheat";
@@ -2438,6 +3044,18 @@ erfolgHinzufuegen(frucht);
   updateHUD();
 }
 
+// ========================================
+// AUTOMATISCHE ERNTE - ZEITEN
+// ========================================
+
+// Erntedauer zentral aus fortschritt.js beziehen
+function getAutoErnteDauer() {
+  const stufe = getTraktorStufe();
+
+  return vorgangsZeiten.automatischeErnte[stufe]
+    ?? vorgangsZeiten.automatischeErnte[1];
+}
+
 document.getElementById("autoHarvest").addEventListener(
   "click",
   () => {
@@ -2448,19 +3066,31 @@ document.getElementById("autoHarvest").addEventListener(
 
     if (!field || field.state !== 2) return;
 
-    gutschriftErnte(field);
+    // Automatische Ernte starten
+const start = Date.now();
+const ende = start + getAutoErnteDauer();
 
-    field.state = 0;
-    field.harvestCompleted = true;
+field.autoHarvestStart = start;
+field.autoHarvestEnd = ende;
 
-    field.crops.forEach(crop => {
-      crop.visible = false;
-    });
+// Feld waehrend der Ernte sperren
+field.state = 3;
+field.harvestCompleted = false;
 
-    const daten = fruchtDaten[field.cropType || "wheat"];
+// Fortschrittsbalken ueber dem Feld anzeigen
+registriereGebaeudeFortschritt(
+  `auto-ernte-${field.id}`,
+  () => field.soil,
+  start,
+  ende
+);
 
-    message.textContent =
-      `${daten.symbol} Erfolgreich geerntet! +10 ${daten.name}`;
+// Erntebeginn sofort speichern
+speichereSpiel();
+
+message.textContent =
+  "Automatische Ernte gestartet!";
+
   }
 );
 

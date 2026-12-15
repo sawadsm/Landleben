@@ -23,9 +23,39 @@ canvas{display:block;touch-action:none}
   text-align: center;
   white-space: nowrap;
 }
-#message{position:absolute;bottom:112px;left:10%;width:80%;text-align:center;background:#fffde9ed;border-radius:18px;padding:12px;color:#234c32;font-weight:bold;z-index:2}
+#message {
+  position: absolute;
+  bottom: 15px;
+  left: calc(5% + 75px);
+  right: 5%;
+  width: auto;
+  min-height: 50px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #fffde9ed;
+  border-radius: 14px;
+  padding: 6px 10px;
+  color: #234c32;
+  font-size: 14px;
+  font-weight: bold;
+  z-index: 2;
+}
 #menu{position:absolute;bottom:15px;left:5%;width:90%;display:flex;gap:10px;z-index:2}
 button{flex:1;border:2px solid #b4a981;border-radius:20px;background:#fff7dc;color:#254c34;padding:14px 4px;font-size:17px;font-weight:bold;cursor:pointer}
+/* Gesperrter Traktorausbau */
+/* Einheitliche gesperrte Ausbau-Buttons */
+#buyTractorUpgrade:disabled,
+#buyFarmUpgrade:disabled,
+#buyFieldUpgrade:disabled {
+  background: #cccccc;
+  color: #777777;
+  border-color: #aaaaaa;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
 /* Traktorsteuerung */
 #tractorControls {
   position: fixed;

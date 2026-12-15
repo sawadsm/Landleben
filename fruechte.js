@@ -21,13 +21,31 @@ export const fruchtDaten = {
     reward: 10
   },
 
-  corn: {
-    name: "Mais",
-    symbol: "🌽",
-    duration: 12000,
-    finalDuration: 30000,
-    cost: 10,
-    price: 6,
-    reward: 10
-  }
+   corn: {
+ name: "Mais",
+ symbol: "🌽",
+ duration: 12000,
+ finalDuration: 30000,
+ cost: 10,
+ price: 6,
+ reward: 10
+ },
+
+ egg: {
+ name: "Eier",
+ symbol: "🥚",
+ price: null
+ },
+
+ milk: {
+ name: "Milch",
+ symbol: "🥛",
+ price: null
+ },
+
+ fruit: {
+ name: "Obst",
+ symbol: "🍎",
+ price: null
+ }
 };

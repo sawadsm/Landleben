@@ -21,9 +21,7 @@
 </div>
 <div id="message">Tippe auf ein Feld!</div>
 <div id="menu">
- <button onclick="build()">🛒<br>Kaufen</button>
-  <button onclick="sell()">📦<br>Verkaufen</button>
-  <button onclick="resetView()">🏡<br>Hof</button>
+  <button onclick="resetView()" style="width:65px; min-width:65px; height:50px; padding:4px; font-size:13px; flex:none;">🏡<br>Hof</button>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
 <!-- Traktorsteuerung -->
@@ -110,6 +108,60 @@
     </button>
   </div>
 </div>
+<!-- Verkaufsmenue -->
+<div id="sellDialog"
+     style="display:none; position:fixed; inset:0;
+     width:100%; height:100%; z-index:1000;
+     align-items:center; justify-content:center;
+     background:rgba(0,0,0,0.35);">
+
+  <div class="fieldDialogBox">
+
+    <h3>🏪 Verkaufsstand</h3>
+
+    <div id="sellProducts"></div>
+
+    <button id="closeSellDialog" type="button">
+      Schließen
+    </button>
+
+  </div>
+</div>
+
+<!-- Huehnerstall-Menue -->
+<div id="chickenDialog"
+     style="display:none; position:fixed; inset:0;
+     width:100%; height:100%; z-index:1000;
+     align-items:center; justify-content:center;
+     background:rgba(0,0,0,0.35);">
+
+  <div class="fieldDialogBox">
+
+    <h3>🐔 Hühnerstall</h3>
+
+    <p id="chickenLevel">⭐ Stufe 1</p>
+
+    <p>🌾 Futter: 10 Weizen</p>
+
+    <p id="chickenStatus">
+      🐔 Bereit zum Füttern
+    </p>
+
+    <button id="feedChickens" type="button">
+      🌾 Hühner füttern
+    </button>
+
+    <button id="collectEggs" type="button" disabled>
+      🥚 Eier einsammeln
+    </button>
+
+    <button id="closeChickenDialog" type="button">
+      Schließen
+    </button>
+
+  </div>
+</div>
+
 <!-- Kaufmenue -->
 <div id="shopDialog" style="display:none; position:fixed; inset:0; width:100%; height:100%; z-index:1000; align-items:center; justify-content:center; background:rgba(0,0,0,0.35);">
   <div class="fieldDialogBox">

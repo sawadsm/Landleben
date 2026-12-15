@@ -144,8 +144,40 @@ zahlen.style.fontWeight = "bold";
 
 preisAnzeige.appendChild(zahlen);
 
-buyButton.textContent = "⬆️ Verbessern";
-buyButton.disabled = vorhandeneMuenzen < benoetigteMuenzen;
+// Benoetigte Hofstufe entspricht der naechsten Traktorstufe
+const benoetigteHofstufe = naechsteStufe;
+const hofstufeErreicht =
+  getHofstufe() >= benoetigteHofstufe;
+
+// Hofstufen-Voraussetzung anzeigen
+const hofAnzeige = document.createElement("div");
+
+hofAnzeige.textContent =
+  `🏡 Hofstufe: ${getHofstufe()}/${benoetigteHofstufe}`;
+
+hofAnzeige.style.color =
+  hofstufeErreicht ? "#222222" : "#c62828";
+
+hofAnzeige.style.fontWeight = "bold";
+hofAnzeige.style.marginTop = "8px";
+
+// Alte Anzeige entfernen, damit nichts doppelt erscheint
+document.getElementById("tractorFarmRequirement")?.remove();
+
+hofAnzeige.id = "tractorFarmRequirement";
+preisAnzeige.after(hofAnzeige);
+
+// Ausbau nur bei erfuellten Voraussetzungen
+const alleErfuellt =
+  vorhandeneMuenzen >= benoetigteMuenzen &&
+  hofstufeErreicht;
+
+buyButton.disabled = !alleErfuellt;
+
+buyButton.textContent = alleErfuellt
+  ? "🚜 Traktor verbessern"
+  : "🔒 Voraussetzungen fehlen";
+
   }
 
   // ========================================
@@ -497,6 +529,19 @@ buyButton.addEventListener("click", () => {
   if (istBaustelleAktiv("traktor")) return;
 
   const daten = traktor.stufen[naechsteStufe];
+
+  // ========================================
+// HOFSTUFE FUER TRAKTORAUSBAU PRUEFEN
+// ========================================
+const benoetigteHofstufe = naechsteStufe;
+
+if (getHofstufe() < benoetigteHofstufe) {
+
+  document.getElementById("message").textContent =
+    `🏡 Erst Hofstufe ${benoetigteHofstufe} erreichen!`;
+
+  return;
+}
 
   // Aktuelles Guthaben pruefen
   if (!getCoins || getCoins() < daten.preis) {
