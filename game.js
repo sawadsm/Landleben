@@ -502,7 +502,7 @@ let huehnerProduktion = {
   eierMenge: 0
 };
 
-
+function ladeHuehnerstallModell(stufe) {
 const stallLoader = new GLTFLoader();
 
 stallLoader.load(
@@ -574,6 +574,7 @@ hindernisHinzufuegen("huehnerstall", stall, 0.3);
     console.error("Huehnerstall konnte nicht geladen werden:", error);
   }
 );
+}
 
 // Echtes 3D-Verkaufsstandmodell laden
 let spielVerkaufsstand = null;
@@ -1729,6 +1730,14 @@ console.log("Spielstand erfolgreich geladen!");
 // Spielstand wiederherstellen
 
 ladeSpiel();
+// Hühnerstall nur laden, wenn bereits gebaut
+const gespeicherteHuehnerstallStufe =
+  getGebaeudeStufe("huehnerstall");
+
+if (gespeicherteHuehnerstallStufe > 0) {
+  ladeHuehnerstallModell(gespeicherteHuehnerstallStufe);
+}
+
 // Freigeschaltete Ackerfelder wiederherstellen
 aktualisiereAckerfelder();
 // ========================================

@@ -98,8 +98,34 @@ export const ausbauDaten = {
         arbeitsbreite: 3.5
       }
     }
-  }
+ },
+
+ huehnerstall: {
+   name: "Hühnerstall",
+   maxStufe: 3,
+
+   stufen: {
+     1: {
+       preis: 500,
+       hofstufe: 1,
+       modell: "grafik/gebaeude/chicken-coop.glb"
+     },
+
+     2: {
+       preis: null,
+       hofstufe: 2,
+       modell: "grafik/gebaeude/chicken-coop.glb"
+     },
+
+     3: {
+       preis: null,
+       hofstufe: 3,
+       modell: "grafik/gebaeude/chicken-coop.glb"
+     }
+   }
+ }
 };
+
 // ========================================
 // HOFSTUFE VERWALTEN
 // ========================================
@@ -130,7 +156,7 @@ export function setHofstufe(stufe) {
 // ========================================
 
 const gebaeudeStufen = {
-  huehnerstall: 1,
+  huehnerstall: 0,
   obstgarten: 0,
   lager: 1,
   kuhstall: 0,
