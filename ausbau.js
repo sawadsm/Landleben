@@ -104,25 +104,31 @@ export const ausbauDaten = {
    name: "Hühnerstall",
    maxStufe: 3,
 
-   stufen: {
-     1: {
-       preis: 500,
-       hofstufe: 1,
-       modell: "grafik/gebaeude/chicken-coop.glb"
-     },
+ stufen: {
+  1: {
+    preis: 500,
+    hofstufe: 1,
+    modell: "grafik/gebaeude/chicken-coop.glb",
+    groesse: 5,
+    drehung: 0
+  },
 
-     2: {
-       preis: null,
-       hofstufe: 2,
-       modell: "grafik/gebaeude/chicken-coop.glb"
-     },
+  2: {
+    preis: 1000,
+    hofstufe: 2,
+    modell: "grafik/gebaeude/chicken-coop.glb",
+    groesse: 7,
+    drehung: 90
+  },
 
-     3: {
-       preis: null,
-       hofstufe: 3,
-       modell: "grafik/gebaeude/chicken-coop.glb"
-     }
-   }
+  3: {
+    preis: 1500,
+    hofstufe: 3,
+    modell: "grafik/gebaeude/chicken-coop.glb",
+    groesse: 9,
+        drehung: 90
+  }
+ }
  }
 };
 

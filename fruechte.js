@@ -7,7 +7,7 @@ export const fruchtDaten = {
     duration: 5000,
     finalDuration: 45000,
     cost: 10,
-    price: 9,
+    price: 8,
     reward: 10
   },
 
@@ -17,7 +17,7 @@ export const fruchtDaten = {
     duration: 8000,
     finalDuration: 20000,
     cost: 10,
-    price: 4,
+    price: 10,
     reward: 10
   },
 
@@ -27,14 +27,14 @@ export const fruchtDaten = {
  duration: 12000,
  finalDuration: 30000,
  cost: 10,
- price: 6,
+ price: 12,
  reward: 10
  },
 
  egg: {
  name: "Eier",
  symbol: "🥚",
- price: null
+ price: 20
  },
 
  milk: {

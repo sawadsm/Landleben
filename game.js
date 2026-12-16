@@ -503,30 +503,55 @@ let huehnerProduktion = {
 };
 
 function ladeHuehnerstallModell(stufe) {
-const stallLoader = new GLTFLoader();
 
-stallLoader.load(
-  "grafik/gebaeude/chicken-coop.glb",
+  // Modelldaten der jeweiligen Stallstufe
+  const daten = ausbauDaten.huehnerstall.stufen[stufe];
 
-  function (gltf) {
+  if (!daten || !daten.modell) return;
+
+  const stallLoader = new GLTFLoader();
+
+  stallLoader.load(
+    daten.modell,
+    function (gltf) {
     const stall = gltf.scene;
+    // Altes Stallmodell beim Stufenwechsel entfernen
+if (spielHuehnerstall) {
+
+  // Vorhandene Stallkollision entfernen
+  hindernisEntfernen("huehnerstall");
+
+  // Altes Modell aus der Szene entfernen
+  scene.remove(spielHuehnerstall);
+
+  spielHuehnerstall = null;
+}
+
 
     // Modell auf passende Groesse bringen
     const bounds = new THREE.Box3().setFromObject(stall);
     const size = bounds.getSize(new THREE.Vector3());
 
-    const scale = 5 / Math.max(size.x, size.z);
-    stall.scale.setScalar(scale);
+    // Modellgroesse anhand der Ausbaustufe
+const scale = daten.groesse / Math.max(size.x, size.z);
+stall.scale.setScalar(scale);
+
+// Modell anhand der Ausbaustufe drehen
+stall.rotation.y = THREE.MathUtils.degToRad(daten.drehung);
 
     // Stall auf bisherigem Bauplatz platzieren
-    const scaledBounds = new THREE.Box3().setFromObject(stall);
-    const center = scaledBounds.getCenter(new THREE.Vector3());
+    // Abmessungen nach Skalierung und Drehung ermitteln
+stall.updateMatrixWorld(true);
 
-    stall.position.set(
-      5 - center.x,
-      -scaledBounds.min.y,
-      -6 - center.z
-    );
+const scaledBounds = new THREE.Box3().setFromObject(stall);
+const center = scaledBounds.getCenter(new THREE.Vector3());
+
+// Modell auf seinem bisherigen Mittelpunkt platzieren
+stall.position.set(
+  5 - center.x,
+  -scaledBounds.min.y,
+  -8 - center.z
+);
 
     scene.add(stall);
     // Huehnerstall fuer Klickerkennung merken
@@ -1485,10 +1510,8 @@ if (id === "huehnerstall") {
       )
     ) {
 
-      // Stallmodell nach Neubau laden
-      if (aktuelleStufe === 0) {
-        ladeHuehnerstallModell(naechsteStufe);
-      }
+      // Stallmodell nach jedem Ausbau aktualisieren
+ladeHuehnerstallModell(naechsteStufe);
 
       console.log(
         "Hühnerstall fertig. Stufe:",
@@ -2075,7 +2098,8 @@ const pointer = new THREE.Vector2();
 // Leeres Feld antippen
 renderer.domElement.addEventListener("pointerup", (event) => {
 
-if (moved || ernteModus) return;
+// Keine normale Feldauswahl waehrend der Eierernte
+if (moved || ernteModus || eierSammelModus) return;
 
   const rect = renderer.domElement.getBoundingClientRect();
 
@@ -2172,7 +2196,10 @@ if (stallTreffer.length > 0) {
   if (!hits.length) return;
 
   const field = hits[0].object.userData.field;
-
+// Feld waehrend automatischer Ernte nicht anklickbar
+if (field.state === 3) {
+  return;
+}
   if (field.state === 0) {
 
     ausgewaehltesFeld = field;
@@ -2339,7 +2366,9 @@ const traktorPointer = new THREE.Vector2();
 
 renderer.domElement.addEventListener("pointerup", (event) => {
 
-  if (traktorAktiv || !spielTraktor || moved) return;
+  // Traktorauswahl waehrend der Eierernte sperren
+if (traktorAktiv || !spielTraktor || moved || eierSammelModus) return;
+
 
   const rect = renderer.domElement.getBoundingClientRect();
 
@@ -2520,15 +2549,35 @@ erfolgHinzufuegen("egg");
 // ========================================
 // EIER VON HAND EINSAMMELN
 // ========================================
+// ========================================
+// INTERAKTIVE EIERERNTE STARTEN
+// ========================================
 document.getElementById("manualCollectEggs").addEventListener(
   "click",
   () => {
 
     if (huehnerProduktion.status !== "fertig") return;
+    if (eierSammelModus) return;
 
-    // Vorhandene Einsammelfunktion verwenden
-    sammleHuehnerEier();
+    // Einsammelfenster schliessen
+    document.getElementById("eggDialog").style.display = "none";
 
+    // Interaktive Eier vorbereiten
+    erstelleInteraktiveEier();
+
+    // Eier-Gehege sichtbar machen
+eierBereich.visible = true;
+
+// Interaktiven Sammelmodus aktivieren
+eierSammelModus = true;
+
+// Kamera zum Eier-Gehege bewegen
+starteEierKamera();
+// Abbrechen-Button anzeigen
+document.getElementById("cancelEggCollection").style.display = "block";
+
+    message.textContent =
+      "🥚 Tippe auf die Eier, um sie einzusammeln!";
   }
 );
 
@@ -2561,6 +2610,16 @@ document.getElementById("autoCollectEggs").addEventListener(
     setTimeout(() => {
       sammleHuehnerEier();
     }, vorgangsZeiten.produkteEinsammeln);
+  }
+);
+
+// ========================================
+// EIER EINSAMMELN ABBRECHEN
+// ========================================
+document.getElementById("closeEggDialog").addEventListener(
+  "click",
+  () => {
+    document.getElementById("eggDialog").style.display = "none";
   }
 );
 
@@ -3250,6 +3309,267 @@ ernteBereich.visible = false;
 scene.add(ernteBereich);
 
 // ========================================
+// INTERAKTIVES EIER-GEHEGE
+// ========================================
+const eierBereich = new THREE.Group();
+
+// Gruener Boden
+const eierBoden = new THREE.Mesh(
+  new THREE.BoxGeometry(16, 0.15, 16),
+  new THREE.MeshStandardMaterial({
+    color: 0x74b85a,
+    roughness: 1
+  })
+);
+
+eierBereich.add(eierBoden);
+
+// Holzzaun
+const zaunMaterial = new THREE.MeshStandardMaterial({
+  color: 0xa87945,
+  roughness: 0.9
+});
+
+// Vier Zaunseiten
+const zaunPositionen = [
+  { x: 0, z: -8, rotation: 0 },
+  { x: 0, z: 8, rotation: 0 },
+  { x: -8, z: 0, rotation: Math.PI / 2 },
+  { x: 8, z: 0, rotation: Math.PI / 2 }
+];
+
+zaunPositionen.forEach(position => {
+
+  const zaun = new THREE.Mesh(
+    new THREE.BoxGeometry(16, 0.7, 0.15),
+    zaunMaterial
+  );
+
+  zaun.position.set(
+    position.x,
+    0.5,
+    position.z
+  );
+
+  zaun.rotation.y = position.rotation;
+
+  eierBereich.add(zaun);
+});
+
+// Separater Bereich neben der Grossen Ackerernte
+eierBereich.position.set(100, 0, 0);
+eierBereich.visible = false;
+
+scene.add(eierBereich);
+
+// ========================================
+// INTERAKTIVE EIER - VERWALTUNG
+// ========================================
+const interaktiveEier = [];
+
+let eierSammelModus = false;
+let eingesammelteEier = new Set();
+
+// ========================================
+// INTERAKTIVE EIER ANKLICKEN
+// ========================================
+const eierRaycaster = new THREE.Raycaster();
+const eierPointer = new THREE.Vector2();
+
+renderer.domElement.addEventListener("pointerup", (event) => {
+
+  if (!eierSammelModus || moved) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  eierPointer.x =
+    ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+  eierPointer.y =
+    -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  eierRaycaster.setFromCamera(eierPointer, camera);
+
+  // Nur noch sichtbare Eier pruefen
+  const sichtbareEier = interaktiveEier.filter(
+    ei => ei.visible
+  );
+
+  const treffer = eierRaycaster.intersectObjects(
+    sichtbareEier,
+    false
+  );
+
+  if (treffer.length === 0) return;
+
+  const ei = treffer[0].object;
+  const id = ei.userData.eierId;
+
+  if (eingesammelteEier.has(id)) return;
+
+  // Ei einsammeln
+  eingesammelteEier.add(id);
+  ei.visible = false;
+
+  const gesamt = huehnerProduktion.eierMenge;
+  const gesammelt = eingesammelteEier.size;
+
+  message.textContent =
+    `🥚 Eier eingesammelt: ${gesammelt}/${gesamt}`;
+
+  // Alle Eier eingesammelt
+if (gesammelt === gesamt) {
+
+  // Lagergutschrift erst bei vollstaendiger Sammlung
+  const erfolgreich = sammleHuehnerEier();
+
+  if (erfolgreich) {
+
+    // Zurueck zur vorherigen Hofansicht
+    beendeInteraktiveEierernte();
+
+    message.textContent =
+      `🥚 Alle ${gesamt} Eier erfolgreich eingesammelt!`;
+  }
+}
+
+});
+
+// ========================================
+// KAMERA FUER INTERAKTIVE EIERERNTE
+// ========================================
+let gespeichertesEierKameraZiel = null;
+let gespeicherterEierZoom = null;
+
+function starteEierKamera() {
+
+  // Bisherige Kameraeinstellungen merken
+  gespeichertesEierKameraZiel = cameraTarget.clone();
+  gespeicherterEierZoom = zoomSize;
+
+  // Kamera auf das Eier-Gehege richten
+  cameraTarget.set(
+    eierBereich.position.x,
+    0,
+    eierBereich.position.z
+  );
+
+  zoomSize = 12;
+
+  updateCamera();
+}
+
+// ========================================
+// EIERERNTE BEENDEN
+// ========================================
+function beendeInteraktiveEierernte() {
+
+ // Sammelmodus beenden
+
+  eierSammelModus = false;
+
+  // Eier-Gehege ausblenden
+  eierBereich.visible = false;
+// Abbrechen-Button ausblenden
+document.getElementById("cancelEggCollection").style.display = "none";
+
+  // Sammelfortschritt verwerfen
+  eingesammelteEier.clear();
+
+  // Urspruengliche Kamera wiederherstellen
+  if (gespeichertesEierKameraZiel) {
+    cameraTarget.copy(gespeichertesEierKameraZiel);
+  }
+
+  if (gespeicherterEierZoom !== null) {
+    zoomSize = gespeicherterEierZoom;
+  }
+
+  updateCamera();
+}
+
+// ========================================
+// INTERAKTIVE EIERERNTE ABBRECHEN
+// ========================================
+document.getElementById("cancelEggCollection").addEventListener(
+  "click",
+  () => {
+
+    if (!eierSammelModus) return;
+
+    beendeInteraktiveEierernte();
+
+    message.textContent =
+      "🥚 Eierernte abgebrochen.";
+  }
+);
+
+// ========================================
+// ANKLICKBARE EIER ERSTELLEN
+// ========================================
+function erstelleInteraktiveEier() {
+
+  // Alte Eier entfernen
+  interaktiveEier.forEach(ei => {
+    eierBereich.remove(ei);
+    ei.geometry.dispose();
+    ei.material.dispose();
+  });
+
+  interaktiveEier.length = 0;
+
+  const anzahl = huehnerProduktion.eierMenge;
+
+  if (!Number.isInteger(anzahl) || anzahl <= 0) return;
+
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xfff1d6,
+    roughness: 0.6
+  });
+
+  // Eier gleichmaessig im Gehege verteilen
+  for (let i = 0; i < anzahl; i++) {
+
+    // Zufaellige Position mit Mindestabstand
+let x, z;
+let versuche = 0;
+
+do {
+  x = -6 + Math.random() * 12;
+  z = -6 + Math.random() * 12;
+
+  versuche++;
+
+} while (
+  interaktiveEier.some(ei =>
+    Math.hypot(
+      ei.position.x - x,
+      ei.position.z - z
+    ) < 1.5
+  ) && versuche < 100
+);
+
+    const ei = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 16, 12),
+      material.clone()
+    );
+
+    ei.scale.set(0.8, 1.15, 0.8);
+
+    ei.position.set(x, 0.45, z);
+
+    // Eindeutige Nummer fuer das Einsammeln
+    ei.userData.eierId = i;
+
+    // Bereits eingesammelte Eier ausblenden
+    ei.visible = !eingesammelteEier.has(i);
+
+    eierBereich.add(ei);
+    interaktiveEier.push(ei);
+  }
+}
+
+// ========================================
 // GROSSE ERNTEANSICHT
 // ========================================
 
@@ -3930,7 +4250,7 @@ window.testHofVoraussetzungen = function() {
   });
 
   // Gebaeudevoraussetzungen fuer Hofstufe 3
-  setGebaeudeStufe("huehnerstall", 2);
+  //setGebaeudeStufe("huehnerstall", 2);
   setGebaeudeStufe("obstgarten", 1);
 
   // Testwerte speichern

@@ -24,6 +24,22 @@
   <button onclick="resetView()" style="width:65px; min-width:65px; height:50px; padding:4px; font-size:13px; flex:none;">🏡<br>Hof</button>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
+<!-- Interaktive Eierernte abbrechen -->
+<button id="cancelEggCollection"
+        type="button"
+        style="
+          display:none;
+          position:fixed;
+          bottom:90px;
+          left:50%;
+          transform:translateX(-50%);
+          z-index:100;
+          width:auto;
+          padding:12px 24px;
+        ">
+  ❌ Eierernte abbrechen
+</button>
+
 <!-- Traktorsteuerung -->
 <div id="tractorControls" style="display:none;">
   <div id="joystick">
