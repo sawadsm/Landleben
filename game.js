@@ -152,6 +152,31 @@ scene.add(bauzonenVorschau);
 // Landschaft
 box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
 
+// ========================================
+// LANDLIFE LANDSCHAFT - TEST
+// ========================================
+
+const landschaftTextur = new THREE.TextureLoader().load(
+  "grafik/LandLife_Landschaft.png"
+);
+
+landschaftTextur.colorSpace = THREE.SRGBColorSpace;
+
+const landschaftMaterial = new THREE.MeshBasicMaterial({
+  map: landschaftTextur,
+  side: THREE.DoubleSide
+});
+
+const landschaftBoden = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 40),
+  landschaftMaterial
+);
+
+landschaftBoden.rotation.x = -Math.PI / 2;
+landschaftBoden.position.y = 0.005;
+
+scene.add(landschaftBoden);
+
 // Natuerlicher gerader Feldweg
 const weg = new THREE.Group();
 
