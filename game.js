@@ -195,7 +195,7 @@ const hintergrundMaterial = new THREE.MeshBasicMaterial({
 });
 
 const hintergrund = new THREE.Mesh(
-  new THREE.PlaneGeometry(200, 200),
+  new THREE.PlaneGeometry(80, 80),
   hintergrundMaterial
 );
 
