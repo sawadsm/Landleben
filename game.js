@@ -149,8 +149,34 @@ opacity: 0.10,
 
 scene.add(bauzonenVorschau);
 
-// Landschaft
+// ========================================
+// LANDLIFE - NEUE HOFFLAECHE 40x40
+// ========================================
+
+// Bestehender Boden
 box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
+
+// Neue Grastextur mit 2D-Fahrspuren
+const hofTextur = new THREE.TextureLoader().load(
+  "grafik/40x40_Flaeche.png"
+);
+
+hofTextur.colorSpace = THREE.SRGBColorSpace;
+
+const hofMaterial = new THREE.MeshBasicMaterial({
+  map: hofTextur,
+  side: THREE.DoubleSide
+});
+
+const hofFlaeche = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 40),
+  hofMaterial
+);
+
+hofFlaeche.rotation.x = -Math.PI / 2;
+hofFlaeche.position.set(0, 0.01, 0);
+
+scene.add(hofFlaeche);
 
 
 // Natuerlicher gerader Feldweg
