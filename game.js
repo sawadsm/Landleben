@@ -178,6 +178,61 @@ hofFlaeche.position.set(0, 0.01, 0);
 
 scene.add(hofFlaeche);
 
+// ========================================
+// LANDLIFE - LANDSCHAFTSHINTERGRUND
+// ========================================
+
+const hintergrundTextur = new THREE.TextureLoader().load(
+  "grafik/Hintergrund.png"
+);
+
+hintergrundTextur.colorSpace = THREE.SRGBColorSpace;
+
+const hintergrundMaterial = new THREE.MeshBasicMaterial({
+  map: hintergrundTextur,
+  side: THREE.DoubleSide,
+  depthWrite: false
+});
+
+const hintergrund = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  hintergrundMaterial
+);
+
+hintergrund.rotation.x = -Math.PI / 2;
+hintergrund.position.set(0, -0.51, 0);
+hintergrund.renderOrder = -1;
+
+scene.add(hintergrund);
+
+// ========================================
+// LANDLIFE - 3D-ZAUN
+// ========================================
+
+const zaunLoader = new GLTFLoader();
+
+zaunLoader.load(
+  "grafik/gebaeude/LandLife_Zaun.glb",
+
+  function (gltf) {
+
+    const zaun = gltf.scene;
+
+    zaun.position.set(0, 0, 0);
+
+    scene.add(zaun);
+
+    console.log("LandLife-Zaun geladen!");
+
+  },
+
+  undefined,
+
+  function (error) {
+    console.error("Zaun konnte nicht geladen werden:", error);
+  }
+);
+
 
 // Natuerlicher gerader Feldweg
 //const weg = new THREE.Group();
