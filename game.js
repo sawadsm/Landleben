@@ -215,24 +215,24 @@ scene.add(hofFlaeche);
 //}
 
 // Grasstreifen in der Mitte
-const grasMaterial = new THREE.MeshStandardMaterial({
-  color: 0x719e4d,
-  roughness: 1
+//const grasMaterial = new THREE.MeshStandardMaterial({
+ // color: 0x719e4d,
+//  roughness: 1
 });
 
-const gras = new THREE.Mesh(
- new THREE.PlaneGeometry(0.25, 24),
-  grasMaterial
-);
+//const gras = new THREE.Mesh(
+// new THREE.PlaneGeometry(0.25, 24),
+//  grasMaterial
+//);
 
-gras.rotation.x = -Math.PI / 2;
-gras.position.y = 0.03;
-weg.add(gras);
+//gras.rotation.x = -Math.PI / 2;
+//gras.position.y = 0.03;
+//weg.add(gras);
 
 // Position auf dem Boden
-weg.position.set(-6.3, 0, 8);
+//weg.position.set(-6.3, 0, 8);
 
-scene.add(weg);
+//scene.add(weg);
 
 // Echtes 3D-Bauernhaus laden
 // ========================================
