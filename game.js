@@ -218,7 +218,7 @@ scene.add(hofFlaeche);
 //const grasMaterial = new THREE.MeshStandardMaterial({
  // color: 0x719e4d,
 //  roughness: 1
-});
+//});
 
 //const gras = new THREE.Mesh(
 // new THREE.PlaneGeometry(0.25, 24),
