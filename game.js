@@ -155,6 +155,8 @@ box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
 
 
 
+
+
 // ========================================
 // NEUE 3D-LANDSCHAFT TESTEN
 // ========================================
@@ -162,7 +164,7 @@ box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
 const landschaftLoader = new GLTFLoader();
 
 landschaftLoader.load(
-  "grafik/LandLife_Landschaft.glb",
+  "grafik/LandLife_Landschaft_V2.glb",
   (gltf) => {
 
     const landschaft = gltf.scene;
@@ -179,6 +181,8 @@ landschaftLoader.load(
     console.error("Landschaft konnte nicht geladen werden:", error);
   }
 );
+
+
 
 
 
