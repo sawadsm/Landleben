@@ -195,11 +195,11 @@ const hintergrundMaterial = new THREE.MeshBasicMaterial({
 });
 
 const hintergrund = new THREE.Mesh(
-  new THREE.PlaneGeometry(80, 80),
+  new THREE.PlaneGeometry(110, 110),
   hintergrundMaterial
 );
 
-hintergrund.rotation.x = -Math.PI / 2;
+hintergrund.rotation.x = -Math.PI / 12;
 hintergrund.position.set(0, -0.51, 0);
 hintergrund.renderOrder = -1;
 
