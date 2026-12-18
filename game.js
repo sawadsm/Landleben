@@ -186,12 +186,12 @@ scene.add(hofFlaeche);
 //const wegMaterial = new THREE.MeshStandardMaterial({
 //  color: 0xb99a70,
 //  roughness: 1
-});
+//});
 
 //const wegBoden = new THREE.Mesh(
 //new THREE.PlaneGeometry(1.8, 24),
 //  wegMaterial
-);
+//);
 
 //wegBoden.rotation.x = -Math.PI / 2;
 //wegBoden.position.y = 0.015;
