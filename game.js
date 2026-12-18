@@ -153,6 +153,39 @@ scene.add(bauzonenVorschau);
 box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
 
 
+
+
+// ========================================
+// NEUE 3D-LANDSCHAFT TESTEN
+// ========================================
+
+const landschaftLoader = new GLTFLoader();
+
+landschaftLoader.load(
+  "grafik/LandLife_Landschaft.glb",
+  (gltf) => {
+
+    const landschaft = gltf.scene;
+
+    // Originalgroesse und Position beibehalten
+    landschaft.position.set(0, 0, 0);
+
+    scene.add(landschaft);
+
+    console.log("Neue 3D-Landschaft geladen!");
+  },
+  undefined,
+  (error) => {
+    console.error("Landschaft konnte nicht geladen werden:", error);
+  }
+);
+
+
+
+
+
+
+
 // Natuerlicher gerader Feldweg
 const weg = new THREE.Group();
 
