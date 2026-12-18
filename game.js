@@ -169,7 +169,7 @@ const hofMaterial = new THREE.MeshBasicMaterial({
 });
 
 const hofFlaeche = new THREE.Mesh(
-  new THREE.PlaneGeometry(40, 40),
+  new THREE.PlaneGeometry(120, 120),
   hofMaterial
 );
 
@@ -178,32 +178,6 @@ hofFlaeche.position.set(0, 0.01, 0);
 
 scene.add(hofFlaeche);
 
-// ========================================
-// LANDLIFE - LANDSCHAFTSHINTERGRUND
-// ========================================
-
-const hintergrundTextur = new THREE.TextureLoader().load(
-  "grafik/Hintergrund.png"
-);
-
-hintergrundTextur.colorSpace = THREE.SRGBColorSpace;
-
-const hintergrundMaterial = new THREE.MeshBasicMaterial({
-  map: hintergrundTextur,
-  side: THREE.DoubleSide,
-  depthWrite: false
-});
-
-const hintergrund = new THREE.Mesh(
-  new THREE.PlaneGeometry(110, 110),
-  hintergrundMaterial
-);
-
-hintergrund.rotation.x = -Math.PI / 0;
-hintergrund.position.set(0, -0.51, 0);
-hintergrund.renderOrder = -1;
-
-scene.add(hintergrund);
 
 // ========================================
 // LANDLIFE - 3D-ZAUN
