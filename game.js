@@ -199,7 +199,7 @@ const hintergrund = new THREE.Mesh(
   hintergrundMaterial
 );
 
-hintergrund.rotation.x = -Math.PI / 12;
+hintergrund.rotation.x = -Math.PI / 0;
 hintergrund.position.set(0, -0.51, 0);
 hintergrund.renderOrder = -1;
 
