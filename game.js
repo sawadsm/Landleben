@@ -163,7 +163,7 @@ box(0, -0.25, 0, 40, 0.5, 40, 0x80bd60);
 // ========================================
 
 const bodenTextur = new THREE.TextureLoader().load(
-  "grafik/_LandLife_Boden_Test.png"
+  "grafik/LandLife_Boden_Test.png"
 );
 
 bodenTextur.colorSpace = THREE.SRGBColorSpace;
