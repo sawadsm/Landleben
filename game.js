@@ -174,7 +174,7 @@ const hofFlaeche = new THREE.Mesh(
 );
 
 hofFlaeche.rotation.x = -Math.PI / 2;
-hofFlaeche.position.set(0, 0.01, 0);
+hofFlaeche.position.set(0, 0.01, -2);
 
 scene.add(hofFlaeche);
 
