@@ -165,6 +165,7 @@ hofTextur.colorSpace = THREE.SRGBColorSpace;
 
 const hofMaterial = new THREE.MeshBasicMaterial({
   map: hofTextur,
+  color: 0xc5d8b5,
   side: THREE.DoubleSide
 });
 
