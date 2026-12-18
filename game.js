@@ -180,39 +180,39 @@ scene.add(hofFlaeche);
 
 
 // Natuerlicher gerader Feldweg
-const weg = new THREE.Group();
+//const weg = new THREE.Group();
 
 // Erdiger Untergrund
-const wegMaterial = new THREE.MeshStandardMaterial({
-  color: 0xb99a70,
-  roughness: 1
+//const wegMaterial = new THREE.MeshStandardMaterial({
+//  color: 0xb99a70,
+//  roughness: 1
 });
 
-const wegBoden = new THREE.Mesh(
-new THREE.PlaneGeometry(1.8, 24),
-  wegMaterial
+//const wegBoden = new THREE.Mesh(
+//new THREE.PlaneGeometry(1.8, 24),
+//  wegMaterial
 );
 
-wegBoden.rotation.x = -Math.PI / 2;
-wegBoden.position.y = 0.015;
-weg.add(wegBoden);
+//wegBoden.rotation.x = -Math.PI / 2;
+//wegBoden.position.y = 0.015;
+//weg.add(wegBoden);
 
 // Zwei Fahrspuren
-const spurMaterial = new THREE.MeshStandardMaterial({
-  color: 0x96764e,
-  roughness: 1
-});
+//const spurMaterial = new THREE.MeshStandardMaterial({
+//  color: 0x96764e,
+//  roughness: 1
+//});
 
-for (const x of [-0.5, 0.5]) {
-  const spur = new THREE.Mesh(
-new THREE.PlaneGeometry(0.3, 24),
-    spurMaterial
-  );
+//for (const x of [-0.5, 0.5]) {
+ // const spur = new THREE.Mesh(
+//new THREE.PlaneGeometry(0.3, 24),
+//    spurMaterial
+//  );
 
-  spur.rotation.x = -Math.PI / 2;
-  spur.position.set(x, 0.025, 0);
-  weg.add(spur);
-}
+ // spur.rotation.x = -Math.PI / 2;
+ // spur.position.set(x, 0.025, 0);
+ // weg.add(spur);
+//}
 
 // Grasstreifen in der Mitte
 const grasMaterial = new THREE.MeshStandardMaterial({
