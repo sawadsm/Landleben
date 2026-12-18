@@ -658,7 +658,7 @@ verkaufLoader.load(
     const center = scaledBounds.getCenter(new THREE.Vector3());
 
   stand.position.set(
-  -4 - center.x,
+  -2.5 - center.x,
   -scaledBounds.min.y,
   19 - center.z
 );
